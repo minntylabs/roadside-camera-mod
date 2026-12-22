@@ -132,6 +132,7 @@ private:
     void start_install(After after);
     void locate_game();
     void install_done(bool ok);
+    bool ask_steam(std::string& why);   // to start the game
     static DWORD WINAPI install_thread(LPVOID self);
     void remove_files();
     void step_aside();
@@ -382,6 +383,11 @@ void SettingsWindow::start_install(After after) {
     else busy_ = false, refresh_install();
 }
 
+bool SettingsWindow::ask_steam(std::string& why) {
+    if (wine_) return start_game_detached(setup_.dir, why);
+    return reinterpret_cast<INT_PTR>(ShellExecuteA(hwnd_, "open", LAUNCH_URL, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+}
+
 void SettingsWindow::install_done(bool ok) {
     busy_ = false;
     failed_ = !ok;
@@ -394,8 +400,11 @@ void SettingsWindow::install_done(bool ok) {
     }
     if (after_ == After::Launch && ok) {
         setup_.log->say("Starting the game through Steam. Keep this window open while you play.");
-        if (reinterpret_cast<INT_PTR>(ShellExecuteA(hwnd_, "open", LAUNCH_URL, nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+        std::string why;
+        if (!ask_steam(why)) {
             setup_.log->say("Could not start Steam: start the game yourself.");
+            if (!why.empty()) setup_.log->say("(" + why + ")");
+        }
     }
     if (after_ == After::Retry && !ok) blink_notice();
     after_ = After::Nothing;

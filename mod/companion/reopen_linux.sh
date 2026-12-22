@@ -8,21 +8,13 @@
 # shuts down when the game closes, leaving roadside.exe stranded (it can
 # no longer work or remove its files): so once the game has closed, this
 # script ends it and opens it again (it takes over its files on start).
-# Usage (by roadside.exe, not by hand): sh reopen_linux.sh
+# Started by roadside_linux_launcher --reopen-later, which roadside.exe runs:
+# on its own, outside the Wine session, without Proton's settings.
 here=$(cd "$(dirname "$0")" && pwd)
 log="$here/reopen.log"
 
-# Detach from roadside.exe so its Wine session can end without us.
-if [ -z "${RCM_DETACHED:-}" ]; then
-    RCM_DETACHED=1 setsid sh "$0" "$@" </dev/null >/dev/null 2>&1 &
-    exit 0
-fi
 say() { echo "$(date '+%H:%M:%S') $*" >>"$log"; }
 : >"$log"
-
-# Start from a clean slate: drop the Wine settings inherited from roadside.exe.
-for v in $(env | sed -n 's/^\(WINE[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
-unset LD_LIBRARY_PATH LD_PRELOAD
 
 # Wine shows Windows programs with their Windows path (e.g. "Z:\...\roadside.exe").
 running() { pgrep -f "^[A-Za-z]:\\\\.*\\\\$1( |\$)" >/dev/null; }
@@ -34,11 +26,21 @@ while running roadside.exe && [ $i -lt 60 ]; do sleep 0.5; i=$((i + 1)); done
 # Usage: reopen [--minimized]
 reopen() { "$here/roadside_linux_launcher" --reopened "$@" >>"$log" 2>&1 & }
 
-# Wait for the game (first starts after updates can be slow: up to 5 minutes).
-i=0
-while ! running forzahorizon6.exe && [ $i -lt 300 ]; do sleep 1; i=$((i + 1)); done
+# Steam's own process for a game start ("reaper"): it is there from before the
+# game runs until after it closes, and goes if the start fails or is stopped.
+launching() { pgrep -f "SteamLaunch AppId=2483190( |\$)" >/dev/null; }
+
+# Wait for the game for as long as Steam is starting it (first starts after
+# updates can be slow). Reopening earlier would put roadside.exe back in the
+# way of the start.
+i=0 gone=0
+while ! running forzahorizon6.exe && [ $gone -lt 10 ]; do
+    sleep 1
+    i=$((i + 1))
+    if launching; then gone=0; else gone=$((gone + 1)); fi
+done
 if ! running forzahorizon6.exe; then
-    say "game did not start within 5 minutes: reopening roadside.exe anyway"
+    say "Steam stopped starting the game after ${i} s: reopening roadside.exe"
     reopen
     exit 0
 fi

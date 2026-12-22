@@ -9,9 +9,9 @@
 
 namespace fs = std::filesystem;
 
-namespace {
-const char* APP_ID = "2483190";   // Forza Horizon 6 on Steam
+const char* const APP_ID = "2483190";
 
+namespace {
 bool is_file(const fs::path& p) {
     std::error_code e;
     return fs::is_regular_file(p, e);

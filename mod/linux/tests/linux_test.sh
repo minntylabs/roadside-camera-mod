@@ -2,6 +2,8 @@
 # Checks roadside_linux_launcher and add_or_remove_shortcut_linux.sh on
 # made-up Steam folders, with a stand-in for Proton and for the pop-up tools.
 # Needs no Steam and no game. Usage: sh linux_test.sh
+# With WINE set to a wine program (Proton's files/bin/wine) and the mod built,
+# also checks in an empty Wine prefix that Steam stays out of its session.
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 sh "$here/../launcher/build.sh" || exit 1
@@ -110,6 +112,101 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s/shown"\n' "$top" > "$top/bad/kdial
 chmod +x "$top/bad/"*
 (cd / && env -i PATH="$top/bad:/bin" HOME="$top/nobody" DISPLAY=:made-up "$mod/roadside_linux_launcher" 2>/dev/null)
 check "zenity fails: kdialog is used" has "$top/shown" "Steam was not found"
+
+# --- asking Steam to start the game ---
+h="$top/one"; s="$h/.local/share/Steam"
+# The stand-in Steam notes how it was started, then stays open (Steam was
+# closed) or, if "$top/steam-open" exists, ends at once as Steam's command does.
+printf '#!/bin/sh\necho "$@" > "%s/asked"\nenv > "%s/steam-env"\nls -l /proc/$$/fd > "%s/steam-files"\nps -o sid= -p $$ | tr -d " " > "%s/steam-sid"\necho $$ > "%s/steam-pid"\n[ -e "%s/steam-open" ] || exec sleep 300\n' \
+    "$top" "$top" "$top" "$top" "$top" "$top" > "$s/steam.sh"
+chmod +x "$s/steam.sh"
+stop_steam() { [ ! -e "$top/steam-pid" ] || kill "$(cat "$top/steam-pid")" 2>/dev/null; rm -f "$top"/steam-pid "$top"/asked "$top"/steam-env; }
+trap 'stop_steam; rm -rf "$top"' EXIT
+wait_for() { n=0; while [ ! -s "$1" ] && [ $n -lt 100 ]; do sleep 0.1; n=$((n + 1)); done; [ -s "$1" ]; }
+ask() {   # as roadside.exe does, with what Proton adds; PATH has no steam of its own
+    (cd "$mod" && exec 7>"$top/session" && env -i PATH="$1/x/Proton 9/files/bin/:/nowhere:$tools" HOME="$h" DISPLAY=:made-up \
+        XDG_RUNTIME_DIR=/run/mine DXVK_HUD=fps WINEPREFIX=/p WINEDEBUG=-all WINESERVERSOCKET=7 LD_LIBRARY_PATH=/proton/lib \
+        ORIG_LD_LIBRARY_PATH="$2" LD_PRELOAD= STEAM_COMPAT_DATA_PATH=/d SteamGameId=1 PROTON_USE_XALIA=1 DXVK_LOG_LEVEL=none \
+        "$mod/roadside_linux_launcher" --start-game >"$top/answer" 2>&1)
+}
+ln -sf "$(command -v env)" "$(command -v ls)" "$(command -v ps)" "$(command -v tr)" "$(command -v sleep)" "$tools/"
+ask "$top" ""
+check "Steam closed: asked, and the launcher does not wait" has "$top/answer" "ok"
+check "Steam closed: is running" wait_for "$top/steam-pid"
+check "Steam closed: stays open" kill -0 "$(cat "$top/steam-pid")"
+check "Steam gets the game's address" [ "$(cat "$top/asked")" = "steam://rungameid/2483190" ]
+check "Steam has a session of its own" [ "$(cat "$top/steam-sid")" = "$(cat "$top/steam-pid")" ]
+check "Steam holds nothing open of the mod's" [ "$(grep -c -e "$top/session" -e "$top/answer" "$top/steam-files")" = 0 ]
+check "Steam gets none of Proton's settings" [ "$(grep -cE '^(WINE|LD_|ORIG_|STEAM_COMPAT|SteamGameId|PROTON_|DXVK_LOG)' "$top/steam-env")" = 0 ]
+check "Steam's PATH is without Proton" [ "$(sed -n 's/^PATH=//p' "$top/steam-env")" = "/nowhere:$tools" ]
+check "Steam keeps the player's own settings" [ "$(grep -cE '^(XDG_RUNTIME_DIR=/run/mine|DXVK_HUD=fps|DISPLAY=:made-up)$' "$top/steam-env")" = 3 ]
+stop_steam
+: > "$top/steam-open"
+ask "$top" /my/lib
+check "Steam open: asked" has "$top/answer" "ok"
+check "Steam open: gets the address" wait_for "$top/steam-pid"
+check "the player's own LD_LIBRARY_PATH is back" has "$top/steam-env" "LD_LIBRARY_PATH=/my/lib"
+stop_steam; rm "$top/steam-open"
+cp "$s/steam.sh" "$tools/steam"; mv "$s/steam.sh" "$top/away"
+ask "$top" ""
+check "a steam command on PATH is used" wait_for "$top/steam-pid"
+stop_steam; rm "$tools/steam"
+ask "$top" ""
+check "no Steam to ask: says so" has "$top/answer" "Steam was not found"
+printf '#!/no/such/shell\n' > "$s/steam.sh"; chmod +x "$s/steam.sh"
+ask "$top" ""
+check "Steam can't start: says so" has "$top/answer" "could not start"
+mv "$top/away" "$s/steam.sh"
+
+# --- reopening the mod later ---
+# Stand-ins, so that no real program is looked at or ended; short waits.
+mkdir "$top/fake"
+printf '#!/bin/sh\ncase "$*" in *SteamLaunch*) [ -e "%s/launching" ] ;; *forzahorizon6*) [ -e "%s/game" ] ;; *) exit 1 ;; esac\n' "$top" "$top" > "$top/fake/pgrep"
+printf '#!/bin/sh\nexit 0\n' > "$top/fake/pkill"
+printf '#!/bin/sh\nexec %s 0.02\n' "$(command -v sleep)" > "$top/fake/sleep"
+chmod +x "$top/fake/"*
+cp "$here/../../companion/reopen_linux.sh" "$mod/"
+later() {
+    rm -f "$top/ran"
+    env -i PATH="$top/fake:/usr/bin:/bin" HOME="$h" WINEPREFIX=/p "$mod/roadside_linux_launcher" --reopen-later > "$top/answer"
+}
+: > "$top/launching"
+later
+check "reopen later: answers" has "$top/answer" "ok"
+wait_for "$mod/reopen.log"; sleep 3   # over 60 of the script's short "seconds"
+check "a slow start by Steam: the mod stays away" [ ! -e "$top/ran" ]
+rm "$top/launching"
+check "the start was stopped: the mod reopens" wait_for "$top/ran"
+check "reopened as after a handoff" has "$top/ran" "--reopened"
+: > "$top/launching"; later; sleep 1; : > "$top/game"
+check "the game runs: the mod reopens" wait_for "$top/ran"
+check "...minimised" has "$top/ran" "--minimized"
+rm -f "$top/game" "$top/launching"; sleep 1
+rm "$mod/reopen_linux.sh"
+later
+check "reopen_linux.sh missing: says so" has "$top/answer" "reopen_linux.sh is missing"
+
+# --- the same from a program under Wine ---
+if [ -n "${WINE:-}" ]; then
+    server="$(dirname "$WINE")/wineserver"
+    in_wine() { env -u DISPLAY -u WAYLAND_DISPLAY HOME="$h" WINEPREFIX="$top/pfx" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" STEAM="$s" "$@"; }
+    in_wine "$WINE" wineboot -i >/dev/null 2>&1
+    in_wine timeout 60 "$server" -w
+    in_wine timeout 60 "$WINE" "$root/build/handoff_test.exe" "Z:$mod" > "$top/answer" 2>/dev/null
+    check "Wine: asked Steam" has "$top/answer" "asked Steam"
+    check "Wine: Steam is running" wait_for "$top/steam-pid"
+    check "Wine: its session ends (wineserver -w) ..." in_wine timeout 60 "$server" -w
+    check "Wine: ...while Steam stays open" kill -0 "$(cat "$top/steam-pid")"
+    check "Wine: Steam gets no Wine settings" [ "$(grep -cE '^(WINE|LD_)' "$top/steam-env")" = 0 ]
+    stop_steam
+    mv "$mod/roadside_linux_launcher" "$top/away"
+    in_wine timeout 60 "$WINE" "$root/build/handoff_test.exe" "Z:$mod" > "$top/answer" 2>/dev/null
+    check "Wine: launcher missing: says so" has "$top/answer" "is missing from the mod's folder"
+    mv "$top/away" "$mod/roadside_linux_launcher"
+    in_wine "$server" -k
+else
+    echo "skipped: the checks under Wine (WINE is not set)"
+fi
 
 # --- the shortcut ---
 data="$top/data"; entry="$data/applications/roadside-camera-mod.desktop"

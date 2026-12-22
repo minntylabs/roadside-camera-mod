@@ -35,19 +35,65 @@ std::vector<std::string> launches() {
     return ids;
 }
 
-// Linux path for a Windows one ("" if Wine can't say).
-std::string unix_path(const std::string& win) {
-    using Fn = char*(CDECL*)(LPCWSTR);
-    auto fn = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleA("kernel32.dll"), "wine_get_unix_file_name"));
-    if (!fn) return "";
-    int n = MultiByteToWideChar(CP_ACP, 0, win.c_str(), -1, nullptr, 0);
-    std::wstring w(n, L'\0');
-    MultiByteToWideChar(CP_ACP, 0, win.c_str(), -1, &w[0], n);
-    char* u = fn(w.c_str());
-    if (!u) return "";
-    std::string out = u;
-    HeapFree(GetProcessHeap(), 0, u);
-    return out;
+const char* LAUNCHER = "roadside_linux_launcher";
+const DWORD ANSWER_MS = 5000;
+
+// The launcher's one line of output in `file`, or "" if there is none yet.
+std::string answer_in(HANDLE file) {
+    char buf[1024];
+    DWORD n = 0;
+    SetFilePointer(file, 0, nullptr, FILE_BEGIN);
+    if (!ReadFile(file, buf, sizeof buf, &n, nullptr)) return "";
+    const std::string text(buf, n);
+    const size_t end = text.find('\n');
+    return end == std::string::npos ? "" : text.substr(0, end);
+}
+
+// Has the Linux launcher in `mod_dir` do `option`, which starts a program
+// outside this Wine session. False with `why` set if it did not work.
+bool ask_launcher(const std::string& mod_dir, const char* option, std::string& why) {
+    const std::string launcher = mod_dir + "\\" + LAUNCHER;
+    if (GetFileAttributesA(launcher.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        why = std::string(LAUNCHER) + " is missing from the mod's folder";
+        return false;
+    }
+    // Wine gives no process to wait for when it starts a Linux program, and
+    // no exit code: it answers in a file, which is its output.
+    char dir[MAX_PATH], name[MAX_PATH];
+    if (!GetTempPathA(sizeof dir, dir) || !GetTempFileNameA(dir, "rcm", 0, name)) {
+        why = "could not make a temporary file";
+        return false;
+    }
+    SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, TRUE};
+    const DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    HANDLE out = CreateFileA(name, GENERIC_WRITE, share, &inherit, OPEN_EXISTING, 0, nullptr);
+    HANDLE in = CreateFileA(name, GENERIC_READ, share, nullptr, OPEN_EXISTING, 0, nullptr);
+    std::string answer;
+    if (out != INVALID_HANDLE_VALUE && in != INVALID_HANDLE_VALUE) {
+        std::string cmd = "\"" + launcher + "\" " + option;
+        STARTUPINFOA si{};
+        si.cb = sizeof si;
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdOutput = si.hStdError = out;
+        PROCESS_INFORMATION pi{};
+        if (CreateProcessA(launcher.c_str(), &cmd[0], nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) {
+            if (pi.hThread) CloseHandle(pi.hThread);
+            if (pi.hProcess) CloseHandle(pi.hProcess);
+            const DWORD start = GetTickCount();
+            while ((answer = answer_in(in)).empty() && GetTickCount() - start < ANSWER_MS) Sleep(10);
+            if (answer.empty()) answer = std::string(LAUNCHER) + " did not answer";
+        } else {
+            answer = std::string("could not start ") + LAUNCHER + " (error " + std::to_string(GetLastError()) + ")";
+        }
+    } else {
+        answer = "could not open a temporary file";
+    }
+    if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+    if (in != INVALID_HANDLE_VALUE) CloseHandle(in);
+    DeleteFileA(name);
+    if (answer == "ok") return true;
+    why = answer;
+    return false;
 }
 }  // namespace
 
@@ -70,34 +116,6 @@ bool LaunchWatch::new_launch(bool game_running) {
     return false;
 }
 
-bool start_reopen(const std::string& mod_dir, std::string& why) {
-    std::string script = mod_dir + "\\reopen_linux.sh";
-    if (GetFileAttributesA(script.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        why = "reopen_linux.sh is missing from the mod's folder";
-        return false;
-    }
-    std::string unix_script = unix_path(script);
-    if (unix_script.empty()) {
-        why = "could not find the Linux path of the mod's folder";
-        return false;
-    }
-    // Wine runs Linux programs directly when asked to start one.
-    std::wstring cmd = L"sh \"";
-    int n = MultiByteToWideChar(CP_UTF8, 0, unix_script.c_str(), -1, nullptr, 0);
-    std::wstring w(n, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, unix_script.c_str(), -1, &w[0], n);
-    cmd += w.c_str();
-    cmd += L"\"";
-    STARTUPINFOW si{};
-    si.cb = sizeof si;
-    PROCESS_INFORMATION pi;
-    if (!CreateProcessW(L"Z:\\bin\\sh", &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-        why = "could not start reopen_linux.sh (error " + std::to_string(GetLastError()) + ")";
-        return false;
-    }
-    // The script detaches at once; let it, so it is out before we close.
-    WaitForSingleObject(pi.hProcess, 5000);
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-    return true;
-}
+bool start_reopen(const std::string& mod_dir, std::string& why) { return ask_launcher(mod_dir, "--reopen-later", why); }
+
+bool start_game_detached(const std::string& mod_dir, std::string& why) { return ask_launcher(mod_dir, "--start-game", why); }

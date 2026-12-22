@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+extern const char* const APP_ID;   // Forza Horizon 6 on Steam
+
 enum class Found {
     Ok,
     // From here on, the later ones got further: with several Steam folders,

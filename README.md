@@ -44,6 +44,8 @@ It never injects code or changes the game's program code.
 On Linux, Proton won't start the game while another program runs in the
 game's Wine session, so the mod closes itself when Steam starts the game
 and `reopen_linux.sh` opens it again once the game runs (see `src/proton.h`).
+The mod asks Steam to start the game through `roadside_linux_launcher`, so
+that Steam never becomes part of that Wine session.
 
 ## Building
 
@@ -52,6 +54,7 @@ Needs mingw-w64 (`x86_64-w64-mingw32-g++`), on Linux or in MSYS2:
     sh mod/companion/build.sh     # build/roadside.exe (+ test tools)
     sh mod/package.sh             # build/roadside-camera-mod.zip (Linux only)
     sh mod/linux/tests/linux_test.sh   # checks the Linux launcher and shortcut
+                                       # (WINE=<Proton>/files/bin/wine: more checks)
 
 `package.sh` also needs a Linux `g++` that can link statically, for the
 launcher, and `zip`.
