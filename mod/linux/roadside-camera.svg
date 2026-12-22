@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Roadside Camera Mod icon: a film camera on a tripod beside a road. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="#2b5d8a"/>
+  <!-- road running into the distance -->
+  <path d="M52 40 L76 40 L118 124 L10 124 Z" fill="#3c3f44"/>
+  <path d="M63 46 L65 46 L66 58 L62 58 Z M61 66 L67 66 L68 84 L60 84 Z M58 94 L70 94 L72 120 L56 120 Z" fill="#f2d14b"/>
+  <!-- grass verge and horizon -->
+  <path d="M4 40 L52 40 L10 124 L4 124 Z M76 40 L124 40 L124 124 L118 124 Z" fill="#4f8a3b"/>
+  <!-- camera body, lens and reels -->
+  <g transform="translate(14 14)">
+    <circle cx="14" cy="12" r="9" fill="#e8e8e8" stroke="#1d1f22" stroke-width="3"/>
+    <circle cx="34" cy="12" r="9" fill="#e8e8e8" stroke="#1d1f22" stroke-width="3"/>
+    <rect x="4" y="20" width="40" height="22" rx="4" fill="#1d1f22"/>
+    <path d="M44 25 L56 19 L56 43 L44 37 Z" fill="#1d1f22"/>
+    <circle cx="16" cy="31" r="3" fill="#e0453a"/>
+    <!-- tripod -->
+    <path d="M24 42 L12 70 M24 42 L24 72 M24 42 L36 70" stroke="#1d1f22" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>
