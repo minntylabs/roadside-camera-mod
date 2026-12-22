@@ -8,7 +8,7 @@ The mod edits the game's memory so could be flagged as a cheat. I tend to use it
 
 REQUIREMENTS:
 
-Windows or Linux. This mod is designed for the Steam version of the game and hasn't been tested with any other version so may not work. On Linux, it doesn't work with the Flatpak or Snap versions or Steam.
+Windows or Linux. This mod is designed for the Steam version of the game and hasn't been tested with any other version so may not work. On Linux, it doesn't work with the Flatpak or Snap versions of Steam.
 
 
 DESCRIPTION:
@@ -17,12 +17,14 @@ This mod lets you watch Forza Horizon 6 replays from the roadside, making the ga
 
 You can have a mix of roadside and game cameras, or just use roadside ones. You can customise the shots and their frequency, or just use the defaults.
 
-When you're watching a replay with the mod active, you'll notice the camera categories you can select are different. These new categories can be customised in the mod, or you can just choose one of the defaults. By default the first five slots in the replay camera menu are replaced with ones from the mod. The names describe what you'll get.
+When you're watching a replay with the mod active, you'll notice the camera categories you can select are different. These new categories can be customised in the mod, or you can just choose one of the defaults. By default the first six slots in the replay camera menu are replaced with ones from the mod. The names describe what you'll get.
 
 
 INSTALLATION.
 
-No installation is needed. Just unzip the zip file and run roadside.exe (on Windows), or roadside_linux_launcher (on Linux), from the unzipped folder. Then launch the game with the mod window still open.
+No installation is needed. Just unzip the mod's zip file and run roadside.exe (on Windows), or roadside_linux_launcher (on Linux), from the unzipped folder. Then launch the game with the mod window still open. The mod must be open before game starts or it won't work.
+
+You must make sure telemetry is turned on in the game. The mod won't work without it. Go to Settings > HUD and Gameplay and turn Data Out on, with IP 127.0.0.1 and port 5300. (A future version of the mod may allow a different port to be specified if that's something people want).
 
 When you open the mod window, it replaces certain camera files in the game folder. When you close the mod window, it deletes those files. If you want the game back to normal, close the mod window, and restart the game.
 
@@ -35,7 +37,7 @@ Replay camera slots: these determine what camera types show up in the camera men
 
 Customize Cameras: Customise the six built-in camera types and your own. In the built-in ones you can only change the game cameras (see below). Click Copy (or New) to make your own, then choose how often it uses each built-in shot type. You can also make it use your own custom shot types (created in the next tab). Changes work straight away, even during a replay. If you want a camera type to include some shots using the game cameras, set a frequency in the 'Include game cameras' dropdown.
 
-Custom Shots: design your own shot types. This is all self-explanatory. You adjust all the settings how you like. Change distance from the car's line, height, how long the shot lasts, whether it zooms, whether there's a handheld affect, etc. You can then select how frequently these shots get used, in the Customise Cameras tab (they will appear in the list of shots for a selected camera type).
+Custom Shots: design your own shot types. This is all self-explanatory. You adjust all the settings how you like. Change distance from the car's line, height, how long the shot lasts, whether it zooms, whether there's a handheld effect, etc. You can then select how frequently these shots get used, in the Customise Cameras tab (they will appear in the list of shots for a selected camera type).
 
 Log: what the mod is doing. The AI put this in. I didn't ask it to. Probably useless.
 
