@@ -8,7 +8,7 @@
 // Settings: roadside.ini and cameras.ini next to the exe. Logs: in
 // the folder logs next to it (activity.h).
 //
-// Options: --reopened (started again by reopen.sh, proton.h);
+// Options: --reopened (started again by reopen_linux.sh, proton.h);
 // --minimized (open minimised, without taking the keyboard); --debug
 // (log the car and Data Out once a second); --tab=N: show tab N first;
 // a number: close after this many seconds (testing).
@@ -80,7 +80,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
         setup.settings.cams.save(setup.cams_ini);
     }
     if (!warn.empty()) log.say(warn);
-    if (setup.reopened) log.say("Reopened by reopen.sh (Linux: the game started or closed).");
+    if (setup.reopened) log.say("Reopened by reopen_linux.sh (Linux: the game started or closed).");
 
     Engine engine(setup.dir, log, setup.settings, debug);
     ModFiles files(setup.dir);

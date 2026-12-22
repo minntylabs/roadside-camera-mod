@@ -8,7 +8,7 @@
 # shuts down when the game closes, leaving roadside.exe stranded (it can
 # no longer work or remove its files): so once the game has closed, this
 # script ends it and opens it again (it takes over its files on start).
-# Usage (by roadside.exe, not by hand): sh reopen.sh
+# Usage (by roadside.exe, not by hand): sh reopen_linux.sh
 here=$(cd "$(dirname "$0")" && pwd)
 log="$here/reopen.log"
 
@@ -32,7 +32,7 @@ i=0
 while running roadside.exe && [ $i -lt 60 ]; do sleep 0.5; i=$((i + 1)); done
 
 # Usage: reopen [--minimized]
-reopen() { "$here/run_proton.sh" "$here/roadside.exe" --reopened "$@" >>"$log" 2>&1 & }
+reopen() { "$here/roadside_linux_launcher" --reopened "$@" >>"$log" 2>&1 & }
 
 # Wait for the game (first starts after updates can be slow: up to 5 minutes).
 i=0

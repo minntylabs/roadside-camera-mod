@@ -71,9 +71,9 @@ bool LaunchWatch::new_launch(bool game_running) {
 }
 
 bool start_reopen(const std::string& mod_dir, std::string& why) {
-    std::string script = mod_dir + "\\reopen.sh";
+    std::string script = mod_dir + "\\reopen_linux.sh";
     if (GetFileAttributesA(script.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        why = "reopen.sh is missing from the mod's folder";
+        why = "reopen_linux.sh is missing from the mod's folder";
         return false;
     }
     std::string unix_script = unix_path(script);
@@ -92,7 +92,7 @@ bool start_reopen(const std::string& mod_dir, std::string& why) {
     si.cb = sizeof si;
     PROCESS_INFORMATION pi;
     if (!CreateProcessW(L"Z:\\bin\\sh", &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-        why = "could not start reopen.sh (error " + std::to_string(GetLastError()) + ")";
+        why = "could not start reopen_linux.sh (error " + std::to_string(GetLastError()) + ")";
         return false;
     }
     // The script detaches at once; let it, so it is out before we close.

@@ -408,7 +408,7 @@ void SettingsWindow::remove_files() {
 }
 
 // Linux: Proton starts the game only once this program has ended. When
-// Steam starts it, close with the files left in place; reopen.sh opens
+// Steam starts it, close with the files left in place; reopen_linux.sh opens
 // the window again once the game runs (proton.h).
 void SettingsWindow::step_aside() {
     if (busy_ || !handoff_error_.empty()) return;

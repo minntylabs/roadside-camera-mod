@@ -43,14 +43,18 @@ It never injects code or changes the game's program code.
 
 On Linux, Proton won't start the game while another program runs in the
 game's Wine session, so the mod closes itself when Steam starts the game
-and `reopen.sh` opens it again once the game runs (see `src/proton.h`).
+and `reopen_linux.sh` opens it again once the game runs (see `src/proton.h`).
 
 ## Building
 
 Needs mingw-w64 (`x86_64-w64-mingw32-g++`), on Linux or in MSYS2:
 
     sh mod/companion/build.sh     # build/roadside.exe (+ test tools)
-    sh mod/package.sh             # build/roadside-camera-mod.zip
+    sh mod/package.sh             # build/roadside-camera-mod.zip (Linux only)
+    sh mod/linux/tests/linux_test.sh   # checks the Linux launcher and shortcut
+
+`package.sh` also needs a Linux `g++` that can link statically, for the
+launcher, and `zip`.
 
 ## Layout
 
@@ -62,7 +66,11 @@ Needs mingw-w64 (`x86_64-w64-mingw32-g++`), on Linux or in MSYS2:
 - `mod/companion/tests/` - offline checks, no game needed: race lines and
   shot planning, the settings file, the installer (on a made-up game
   folder), and keeping hold of the camera (with a stand-in game).
-- `mod/linux/` - app-list launcher for Linux.
+- `mod/linux/launcher/` - `roadside_linux_launcher`, which Linux players
+  double-click: finds the game and its Proton in Steam's folders and opens
+  `roadside.exe` with them.
+- `mod/linux/` - also the optional app-list shortcut, and the tests of both
+  (on made-up Steam folders, with a stand-in Proton).
 - `mod/data/GameCameras.xml` - the game's own replay cameras (not under
   this project's licence, see `LICENSE`).
 

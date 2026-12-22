@@ -33,25 +33,30 @@ WHAT'S IN THE FOLDER
   GameCameras.xml      the game's own replay cameras, copied unchanged
                        from the game, so the mod can install while the
                        game is closed; the mod adds its cameras to them
-  run_proton.sh        for Linux / Steam Deck players only
-  reopen.sh            Linux: reopens the mod while the game starts and
-                       after it closes (the mod runs it, not you)
-  add_launcher.sh      Linux: adds the mod to your app list, with an icon
-  roadside-camera.svg  the icon
   LICENSE.txt          the mod's licence (MIT, open source)
+
+For Linux / Steam Deck players only:
+  roadside_linux_launcher          double-click this to open the mod
+  reopen_linux.sh                  reopens the mod while the game starts and
+                                   after it closes (the mod runs it, not you)
+  add_or_remove_shortcut_linux.sh  optional: puts the mod in your app list
+  roadside-camera.svg              the icon for that
 
 
 GETTING STARTED
 ---------------
 1. Unzip the folder anywhere (easiest: inside the game folder).
-2. Close the game, then double-click roadside.exe.
+2. Close the game, then double-click roadside.exe. (Linux / Steam Deck:
+   see the section near the end for how to open the mod.)
+   Windows may warn about an unknown program, because the file is not
+   signed. If you want to run it, click "More info", then "Run anyway".
 3. On the "Replay camera slots" tab, pick what each of the game's 15
    replay cameras shows: the game's own camera or one of the mod's
    camera types. At first, cameras 1-6 show the six built-in types
    (Roadside and game cameras, Roadside Random, Lower Mix, Higher Mix,
    Further Mix, Nearer Mix) and the rest are the game's own.
-4. Click "Launch game" at the bottom of that tab (or start the game as
-   usual).
+4. Click "Launch game" at the top right of the window (or start the
+   game as usual).
 5. In the game, turn on Data Out (you only need to do this once):
      Settings > HUD and Gameplay > Data Out: On, IP 127.0.0.1, port 5300.
    THE ROADSIDE CAMERA CAN'T WORK WITHOUT IT: this is how the mod records
@@ -196,15 +201,37 @@ If the mod's files could not be installed, the "Launch game" button says
 
 LINUX / STEAM DECK (Proton)
 ---------------------------
-Run roadside.exe inside the game's Proton prefix:
+1. Start the game once through Steam, then close it (only needed if you
+   have never started it on this computer).
+2. Unzip the mod's folder where you want to keep it. On a Steam Deck, do
+   this in desktop mode.
+3. Double-click roadside_linux_launcher. Your desktop may ask whether to
+   run it. It finds Steam and the Proton version your game uses, then
+   opens the mod's window; if something is missing, it says what.
 
-    ./run_proton.sh roadside.exe
+If double-clicking does nothing or opens something else, the file may have
+lost its permission to run when it was unzipped. Right-click it, choose
+Properties and allow it to run as a program. Or open a terminal in the
+mod's folder and type:
 
-Or add it to your app list once, with an icon, then start it from there:
+    chmod +x roadside_linux_launcher
+    ./roadside_linux_launcher
 
-    sh add_launcher.sh            (sh add_launcher.sh --remove to undo)
+If it can't show a message on your desktop, it writes the message to
+roadside_linux_launcher.log in the mod's folder.
 
-Keep the folder where it is afterwards (or run add_launcher.sh again).
+Optional: to put the mod in your app list, with an icon, open a terminal
+in the mod's folder and type:
+
+    sh add_or_remove_shortcut_linux.sh
+
+It asks whether to add or remove the shortcut. If you move the folder
+later, add the shortcut again.
+
+The mod needs the normal version of Steam: one installed as a Flatpak or
+Snap is not supported yet. If you run the game another way (Lutris, plain
+Wine), try opening roadside.exe in the same Wine prefix as the game; this
+may work but has not been tested.
 
 Start the game as usual, with the mod's Launch game button or from
 Steam, keeping the mod open. On Linux the mod's window closes for a few
@@ -216,9 +243,9 @@ When you go from the mod to the game and the mod's window overlaps the
 game, the mod minimises itself, so that it can't catch clicks meant for
 the game. It keeps working; bring it back with Alt+Tab or from the dock.
 
-Do not use "proton run" for this (only "runinprefix", as run_proton.sh
-does): "proton run" refreshes the game's files while the game is running
-and has crashed it.
+Do not open roadside.exe with "proton run" yourself: that refreshes the
+game's files while the game is running and has crashed it. The launcher
+uses the safe way.
 
 
 CREDITS AND LICENCE

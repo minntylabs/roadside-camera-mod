@@ -19,7 +19,7 @@ struct WindowSetup {
     Engine* engine;
     ModFiles* files;        // the mod's game files (install / remove)
     Settings settings;      // settings at start
-    bool reopened = false;  // started again by reopen.sh after the game started (proton.h)
+    bool reopened = false;  // started again by reopen_linux.sh after the game started (proton.h)
     bool start_minimized = false;  // open minimised without taking the keyboard
     int start_tab = 0;      // tab shown first (tests, screenshots)
     double quit_after = 0;  // > 0: close by itself after this many seconds (tests)

@@ -2,7 +2,7 @@
 // with "wineserver -w" first: it waits until every program in the game's
 // Wine session has ended, roadside.exe included, so the game would never
 // start while the mod's window is open. Instead the mod watches for Steam
-// starting the game, then hands off: it starts reopen.sh (a Linux
+// starting the game, then hands off: it starts reopen_linux.sh (a Linux
 // script in its folder), closes with its files left in the game, and the
 // script reopens it once the game runs. Windows: nothing here applies.
 #pragma once
@@ -26,5 +26,5 @@ private:
     std::set<std::string> seen_;   // Linux process ids of launches to ignore
 };
 
-// Starts reopen.sh in `mod_dir`. On failure returns false with `why` set.
+// Starts reopen_linux.sh in `mod_dir`. On failure returns false with `why` set.
 bool start_reopen(const std::string& mod_dir, std::string& why);
