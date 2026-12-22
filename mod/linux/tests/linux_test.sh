@@ -168,7 +168,7 @@ chmod +x "$top/fake/"*
 cp "$here/../../companion/reopen_linux.sh" "$mod/"
 later() {
     rm -f "$top/ran"
-    env -i PATH="$top/fake:/usr/bin:/bin" HOME="$h" WINEPREFIX=/p "$mod/roadside_linux_launcher" --reopen-later > "$top/answer"
+    env -i PATH="$top/fake:/usr/bin:/bin" HOME="$h" WINEPREFIX=/p "$mod/roadside_linux_launcher" --reopen-later "$top/answer" >/dev/null
 }
 : > "$top/launching"
 later
@@ -192,17 +192,35 @@ if [ -n "${WINE:-}" ]; then
     in_wine() { env -u DISPLAY -u WAYLAND_DISPLAY HOME="$h" WINEPREFIX="$top/pfx" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" STEAM="$s" "$@"; }
     in_wine "$WINE" wineboot -i >/dev/null 2>&1
     in_wine timeout 60 "$server" -w
-    in_wine timeout 60 "$WINE" "$root/build/handoff_test.exe" "Z:$mod" > "$top/answer" 2>/dev/null
-    check "Wine: asked Steam" has "$top/answer" "asked Steam"
+    from_mod() {   # from_mod start|reopen
+        rm -f "$top/answer"
+        in_wine timeout 60 "$WINE" "$root/build/handoff_test.exe" "Z:$mod" "Z:$top/answer" "$1" >/dev/null 2>&1
+        cat "$top/answer" 2>/dev/null
+    }
+    check "Wine: start the game: answered at once" [ "$(from_mod start)" = "ok
+quick" ]
     check "Wine: Steam is running" wait_for "$top/steam-pid"
     check "Wine: its session ends (wineserver -w) ..." in_wine timeout 60 "$server" -w
     check "Wine: ...while Steam stays open" kill -0 "$(cat "$top/steam-pid")"
     check "Wine: Steam gets no Wine settings" [ "$(grep -cE '^(WINE|LD_)' "$top/steam-env")" = 0 ]
     stop_steam
+    printf '#!/bin/sh\necho x >> "%s/reopens"\nsleep 45\n:\n' "$top" > "$mod/reopen_linux.sh"
+    check "Wine: reopen later: answered at once" [ "$(from_mod reopen)" = "ok
+quick" ]
+    check "Wine: ...and started once" [ "$(wc -l < "$top/reopens")" = 1 ]
     mv "$mod/roadside_linux_launcher" "$top/away"
-    in_wine timeout 60 "$WINE" "$root/build/handoff_test.exe" "Z:$mod" > "$top/answer" 2>/dev/null
-    check "Wine: launcher missing: says so" has "$top/answer" "is missing from the mod's folder"
+    # A launcher that does its work but never answers, with an earlier script still there.
+    printf '#!/bin/sh\nsetsid sh "%s/reopen_linux.sh" </dev/null >/dev/null 2>&1 &\n' "$mod" > "$mod/roadside_linux_launcher"
+    chmod +x "$mod/roadside_linux_launcher"
+    check "Wine: no answer, but the script runs: ok" [ "$(from_mod reopen | head -1)" = ok ]
+    check "Wine: ...and started once" [ "$(wc -l < "$top/reopens")" = 2 ]
+    printf '#!/bin/sh\n' > "$mod/roadside_linux_launcher"
+    check "Wine: no answer and only the earlier script: says so" [ "$(from_mod reopen | head -1)" = "roadside_linux_launcher did not answer" ]
+    rm "$mod/roadside_linux_launcher"
+    check "Wine: launcher missing: says so" [ "$(from_mod start | head -1)" = "roadside_linux_launcher is missing from the mod's folder" ]
     mv "$top/away" "$mod/roadside_linux_launcher"
+    rm "$mod/reopen_linux.sh"
+    check "Wine: script missing: says so" [ "$(from_mod reopen | head -1)" = "reopen_linux.sh is missing from the mod's folder" ]
     in_wine "$server" -k
 else
     echo "skipped: the checks under Wine (WINE is not set)"

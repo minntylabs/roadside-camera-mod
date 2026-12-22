@@ -33,7 +33,7 @@ const char* TITLE = "Roadside Camera Mod - Forza Horizon 6";
 const char* CREDITS = "Roadside Camera Mod for Forza Horizon 6 by Minnty Labs";
 const char* PROJECT_URL = "https://github.com/minntylabs/roadside-camera-mod";
 const char* LAUNCH_URL = "steam://rungameid/2483190";
-const UINT WM_INSTALL_DONE = WM_APP + 1, WM_GAME_LOOK = WM_APP + 2;   // WM_GAME_LOOK: gamewatch.h
+const UINT WM_INSTALL_DONE = WM_APP + 1, WM_GAME_LOOK = WM_APP + 2, WM_HANDOFF = WM_APP + 3;   // gamewatch.h, proton.h
 const UINT_PTR TIMER_LOG = 1, TIMER_QUIT = 2, TIMER_REINSTALL = 3, TIMER_BLINK = 4, TIMER_FRONT = 5;
 const int ID_LAUNCH = 100;
 const char* NOTICE = "Mod is active. Close this window to deactivate it.";
@@ -132,7 +132,8 @@ private:
     void start_install(After after);
     void locate_game();
     void install_done(bool ok);
-    bool ask_steam(std::string& why);   // to start the game
+    void ask_steam();   // to start the game
+    void handoff_done(const HandoffAnswer& a);
     static DWORD WINAPI install_thread(LPVOID self);
     void remove_files();
     void step_aside();
@@ -168,6 +169,7 @@ private:
     FocusHelp focus_help_;
     bool minimized_ = false;      // for the log
     std::string handoff_error_;   // Linux: could not step aside for the game
+    bool stepping_aside_ = false; // Linux: waiting for the answer to that
 };
 
 void SettingsWindow::build() {
@@ -370,7 +372,7 @@ DWORD WINAPI SettingsWindow::install_thread(LPVOID p) {
 
 void SettingsWindow::start_install(After after) {
     KillTimer(hwnd_, TIMER_REINSTALL);
-    if (busy_ || state_.game.empty()) return;
+    if (busy_ || stepping_aside_ || state_.game.empty()) return;
     if (game_running()) {
         setup_.log->say("The game is running: the mod's files change only while it is closed.");
         return;
@@ -383,9 +385,11 @@ void SettingsWindow::start_install(After after) {
     else busy_ = false, refresh_install();
 }
 
-bool SettingsWindow::ask_steam(std::string& why) {
-    if (wine_) return start_game_detached(setup_.dir, why);
-    return reinterpret_cast<INT_PTR>(ShellExecuteA(hwnd_, "open", LAUNCH_URL, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+void SettingsWindow::ask_steam() {
+    const bool asked =
+        wine_ ? request_handoff(hwnd_, WM_HANDOFF, Handoff::StartGame, setup_.dir)
+              : reinterpret_cast<INT_PTR>(ShellExecuteA(hwnd_, "open", LAUNCH_URL, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+    if (!asked) setup_.log->say("Could not start Steam: start the game yourself.");
 }
 
 void SettingsWindow::install_done(bool ok) {
@@ -400,11 +404,7 @@ void SettingsWindow::install_done(bool ok) {
     }
     if (after_ == After::Launch && ok) {
         setup_.log->say("Starting the game through Steam. Keep this window open while you play.");
-        std::string why;
-        if (!ask_steam(why)) {
-            setup_.log->say("Could not start Steam: start the game yourself.");
-            if (!why.empty()) setup_.log->say("(" + why + ")");
-        }
+        ask_steam();
     }
     if (after_ == After::Retry && !ok) blink_notice();
     after_ = After::Nothing;
@@ -420,9 +420,25 @@ void SettingsWindow::remove_files() {
 // Steam starts it, close with the files left in place; reopen_linux.sh opens
 // the window again once the game runs (proton.h).
 void SettingsWindow::step_aside() {
-    if (busy_ || !handoff_error_.empty()) return;
-    if (!start_reopen(setup_.dir, handoff_error_)) {
+    if (busy_ || stepping_aside_ || !handoff_error_.empty()) return;
+    stepping_aside_ = request_handoff(hwnd_, WM_HANDOFF, Handoff::Reopen, setup_.dir);
+    if (!stepping_aside_) handoff_error_ = "could not start a thread", refresh_install();
+}
+
+// Linux: what came of ask_steam or step_aside.
+void SettingsWindow::handoff_done(const HandoffAnswer& a) {
+    if (a.what == Handoff::StartGame) {
+        if (a.ok) return;
+        setup_.log->say(a.answered ? "Could not start Steam: start the game yourself."
+                                   : "If Steam does not open, start the game yourself.");
+        setup_.log->say("(" + a.why + ")");
+        return;
+    }
+    stepping_aside_ = false;
+    if (!a.ok) {
+        handoff_error_ = a.why;
         refresh_install();
+        if (close_after_) DestroyWindow(hwnd_);
         return;
     }
     setup_.log->say("Steam is starting the game: this window closes and reopens when the game is running.");
@@ -513,6 +529,9 @@ LRESULT SettingsWindow::handle(UINT m, WPARAM w, LPARAM l) {
         set_game_running(w != 0);
         if (l) step_aside();
         return 0;
+    case WM_HANDOFF:
+        handoff_done(*std::unique_ptr<HandoffAnswer>(reinterpret_cast<HandoffAnswer*>(l)));
+        return 0;
     case WM_INSTALL_DONE:
         install_done(w != 0);
         return 0;
@@ -520,7 +539,7 @@ LRESULT SettingsWindow::handle(UINT m, WPARAM w, LPARAM l) {
         SetBkMode(reinterpret_cast<HDC>(w), TRANSPARENT);
         return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_BTNFACE));
     case WM_CLOSE:
-        if (busy_) close_after_ = true;   // let the install finish first
+        if (busy_ || stepping_aside_) close_after_ = true;   // let that finish first
         else DestroyWindow(hwnd_);
         return 0;
     case WM_QUERYENDSESSION:   // Windows logs off / shuts down: fine

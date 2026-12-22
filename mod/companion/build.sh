@@ -44,7 +44,7 @@ link pace_test.exe "" pace_test searchpace frameclock
 link log_test.exe "" log_test slowsteps version $LOG
 link share_test.exe -lws2_32 share_test pathstore racepath spots shotplan zoommix roadview gamebalance camtype shottype slots
 link config_test.exe "" config_test slotconfig slots camtype shottype
-link handoff_test.exe "" handoff_test proton
+link handoff_test.exe "-mwindows" handoff_test proton
 link installer_test.exe "" installer_test $INSTALL camtype shottype
 cp roadside.ini reopen_linux.sh "$out/"
 echo "built $out/probe.exe $out/roadside.exe $out/path_test.exe (+ roadside.ini)"

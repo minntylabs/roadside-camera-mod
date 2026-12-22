@@ -5,9 +5,9 @@
 //
 // Usage: roadside_linux_launcher [options for roadside.exe]
 // Used by roadside.exe itself (proton.h), which gets "ok" or what went wrong
-// as one line of output:
-//   roadside_linux_launcher --start-game     asks Steam to start the game
-//   roadside_linux_launcher --reopen-later   starts reopen_linux.sh
+// as one line in [answer file] (Wine does not pass it our output):
+//   roadside_linux_launcher --start-game [answer file]     asks Steam to start the game
+//   roadside_linux_launcher --reopen-later [answer file]   starts reopen_linux.sh
 // Both start a program that is on its own (detach.h), without Proton's
 // settings. reopen_linux.sh then runs the first form.
 // STEAM and PROTON in the environment replace the
@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -89,16 +90,28 @@ std::string steam_program(const std::vector<std::string>& env_list) {
     return access(script.c_str(), X_OK) == 0 ? script : "";
 }
 
-// For roadside.exe: one line, "ok" or the problem.
-int answer(const std::string& text) {
-    std::printf("%s\n", text.c_str());
-    std::fflush(stdout);
-    return text == "ok" ? 0 : 1;
+// Starts a program on its own. "ok", or what went wrong.
+std::string start_on_its_own(const std::vector<std::string>& args, const std::vector<std::string>& env_list) {
+    if (start_detached(args, env_list)) return "ok";
+    return "could not start " + args[0] + " (" + std::strerror(errno) + ")";
 }
 
-int start_on_its_own(const std::vector<std::string>& args, const std::vector<std::string>& env_list) {
-    if (start_detached(args, env_list)) return answer("ok");
-    return answer("could not start " + args[0] + " (" + std::strerror(errno) + ")");
+std::string start_game(const std::vector<std::string>& env_list) {
+    const std::string steam = steam_program(env_list);
+    if (steam.empty()) return "Steam was not found";
+    return start_on_its_own({steam, std::string("steam://rungameid/") + APP_ID}, env_list);
+}
+
+std::string reopen_later(const std::string& script, const std::vector<std::string>& env_list) {
+    if (access(script.c_str(), F_OK) != 0) return "reopen_linux.sh is missing from the mod's folder";
+    return start_on_its_own({"/bin/sh", script}, env_list);
+}
+
+// The answer goes to the terminal and, if one is given, to the file.
+int answer(const std::string& text, const char* file) {
+    if (file) std::ofstream(file) << text << "\n";
+    std::printf("%s\n", text.c_str());
+    return text == "ok" ? 0 : 1;
 }
 }  // namespace
 
@@ -111,14 +124,8 @@ int main(int argc, char** argv) {
         std::vector<std::string> now;
         for (char** v = environ; *v; ++v) now.push_back(*v);
         const std::vector<std::string> clean = without_proton(now);
-        if (mode == "--start-game") {
-            const std::string steam = steam_program(clean);
-            if (steam.empty()) return answer("Steam was not found");
-            return start_on_its_own({steam, std::string("steam://rungameid/") + APP_ID}, clean);
-        }
-        const std::string script = dir / "reopen_linux.sh";
-        if (!std::filesystem::exists(script, e)) return answer("reopen_linux.sh is missing from the mod's folder");
-        return start_on_its_own({"/bin/sh", script}, clean);
+        return answer(mode == "--start-game" ? start_game(clean) : reopen_later(dir / "reopen_linux.sh", clean),
+                      argc > 2 ? argv[2] : nullptr);
     }
     std::string log = dir / "roadside_linux_launcher.log";
     std::string exe = dir / "roadside.exe";
