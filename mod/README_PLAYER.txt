@@ -113,7 +113,7 @@ replays; close it when done.
 
 If you close roadside.exe while the game is running, the mod's camera
 types stay in the game's menu until the game restarts, but only show
-one fixed view of your car. Replays of older races show that view too.
+one fixed view of your car.
 
 
 HOW IT PICKS CAMERA SPOTS
@@ -131,7 +131,7 @@ start to end, which shows the car's speed best, some keep a medium zoom,
 and in the others the zoom follows the car. The mod knows where
 the car is from the replay's own clock, matched against the times it
 recorded during the race. If the replay is not of that race (for
-example an older race, or one driven while roadside.exe was not
+example one driven while roadside.exe was not
 running), the mod leaves the camera alone and its window says
 "this replay is not your latest race". The newest 40 race lines are
 kept in the "paths" folder.
