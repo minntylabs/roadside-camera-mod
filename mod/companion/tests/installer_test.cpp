@@ -4,6 +4,7 @@
 // Works in a made-up game folder there, never in the real game.
 #include "../src/camtype.h"
 #include "../src/files.h"
+#include "../src/gamedir.h"
 #include "../src/installer.h"
 #include "../src/strtable.h"
 #include <windows.h>
@@ -281,6 +282,17 @@ void failures() {
     make_dirs(cam_path());   // a folder in the way of the camera file
     check("no camera file: names taken out again", !install("Mine") && holds(str_path(), other) && !file_exists(dir_of("DE")));
 }
+
+// The folder chosen with Locate game (gamedir.h).
+void located() {
+    const std::string dir = root + "\\my games\\fh6", exe = dir + "\\forzahorizon6.exe";
+    check("located: nothing kept yet", saved_game_folder(mod).empty());
+    make_dirs(dir);
+    write_file(exe, Bytes{1});
+    check("located: kept and read back", save_game_folder(mod, dir) && saved_game_folder(mod) == dir);
+    DeleteFileA(exe.c_str());
+    check("located: forgotten if the game is gone", saved_game_folder(mod).empty());
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -294,6 +306,7 @@ int main(int argc, char** argv) {
     upgrade();
     camera_file();
     failures();
+    located();
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed ? 1 : 0;
 }

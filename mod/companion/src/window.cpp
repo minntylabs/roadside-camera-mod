@@ -7,6 +7,7 @@
 // when the player goes to the game (giveway.h).
 #include "window.h"
 #include "focushelp.h"
+#include "gamedir.h"
 #include "gameproc.h"
 #include "gamewatch.h"
 #include "giveway.h"
@@ -17,6 +18,7 @@
 #include "win_types.h"
 
 #include <commctrl.h>
+#include <commdlg.h>
 #include <shellapi.h>
 #include <algorithm>
 #include <cstdio>
@@ -128,6 +130,7 @@ private:
     void update_button();
     void want_install();
     void start_install(After after);
+    void locate_game();
     void install_done(bool ok);
     static DWORD WINAPI install_thread(LPVOID self);
     void remove_files();
@@ -152,7 +155,9 @@ private:
     SlotNames installed_names_; // written by the last install from this window
     bool names_known_ = false;  // installed_names_ is what the game folder has
     bool failed_ = false;       // the last install failed: no retry until something changes
-    bool offer_install_ = false; // the button says Install mod (after a failed install), not Launch game
+    // The button says Install mod (after a failed install) or Locate game
+    // (game folder not found), not Launch game.
+    bool offer_install_ = false, offer_locate_ = false;
     bool checked_ = false, game_running_ = false, busy_ = false, close_after_ = false;
     After after_ = After::Nothing;
     GameWatch game_watch_;
@@ -285,16 +290,18 @@ void SettingsWindow::blink_notice() {
     SetTimer(hwnd_, TIMER_BLINK, 300, nullptr);
 }
 
-// Install mod after a failed install, else Launch game. The text stays
+// Locate game if it was not found, Install mod after a failed install,
+// else Launch game. The text stays
 // while an install runs.
 void SettingsWindow::update_button() {
     bool offer = busy_ ? offer_install_ : failed_ && !game_running_;
-    if (offer != offer_install_) {
-        offer_install_ = offer;
-        SetWindowTextA(launch_, offer ? "Install mod" : "Launch game");
+    const bool locate = state_.game.empty();
+    if (offer != offer_install_ || locate != offer_locate_) {
+        offer_install_ = offer, offer_locate_ = locate;
+        SetWindowTextA(launch_, locate ? "Locate game" : offer ? "Install mod" : "Launch game");
         InvalidateRect(launch_, nullptr, TRUE);
     }
-    EnableWindow(launch_, !busy_ && !state_.game.empty() && !game_running_);
+    EnableWindow(launch_, !busy_ && (locate || !game_running_));
 }
 
 // The game reads the slots and their names only at start: the slots tab
@@ -312,7 +319,7 @@ void SettingsWindow::set_game_running(bool running) {
 void SettingsWindow::refresh_install() {
     state_ = setup_.files->state();
     set_problem(
-        state_.game.empty() ? "Game folder not found: start the game once, then reopen this window."
+        state_.game.empty() ? "Game not found. Click Locate game and choose forzahorizon6.exe."
         : busy_             ? "Installing the mod's files in the game..."
         : game_running_ && !state_.installed
             ? "The game was started first: close it and start it again, keeping this window open."
@@ -320,6 +327,36 @@ void SettingsWindow::refresh_install() {
         : failed_       ? "Could not install the mod's files (see the Log tab)."
                         : "");
     update_button();
+}
+
+// The player shows where the game is; kept for the next start (gamedir.h).
+void SettingsWindow::locate_game() {
+    char path[MAX_PATH] = "";
+    OPENFILENAMEA ofn{};
+    ofn.lStructSize = sizeof ofn;
+    ofn.hwndOwner = hwnd_;
+    ofn.lpstrFilter = "forzahorizon6.exe\0forzahorizon6.exe\0";
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = sizeof path;
+    ofn.lpstrTitle = "Locate game: choose forzahorizon6.exe";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+    while (GetOpenFileNameA(&ofn)) {
+        std::string dir = path;
+        dir.erase(std::min(dir.find_last_of("\\/"), dir.size()));
+        if (!is_game_folder(dir)) {
+            MessageBoxA(hwnd_, "That is not the game. Choose forzahorizon6.exe.", "Locate game", MB_OK | MB_ICONWARNING);
+            path[0] = 0;
+            continue;
+        }
+        if (save_game_folder(setup_.dir, dir)) {
+            setup_.log->say("Game located: " + dir);
+        } else {
+            MessageBoxA(hwnd_, "Could not save the game's location in the mod's folder.", "Locate game", MB_OK | MB_ICONWARNING);
+        }
+        break;
+    }
+    refresh_install();
+    want_install();
 }
 
 DWORD WINAPI SettingsWindow::install_thread(LPVOID p) {
@@ -423,8 +460,10 @@ void SettingsWindow::note_state(UINT m, WPARAM w) {
 LRESULT SettingsWindow::handle(UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_COMMAND:
-        if (LOWORD(w) == ID_LAUNCH && HIWORD(w) == BN_CLICKED)
-            start_install(offer_install_ ? After::Retry : After::Launch);
+        if (LOWORD(w) == ID_LAUNCH && HIWORD(w) == BN_CLICKED) {
+            if (offer_locate_) locate_game();
+            else start_install(offer_install_ ? After::Retry : After::Launch);
+        }
         return 0;
     case WM_DRAWITEM: {
         const auto& d = *reinterpret_cast<DRAWITEMSTRUCT*>(l);

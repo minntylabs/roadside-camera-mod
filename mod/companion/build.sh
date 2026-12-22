@@ -33,7 +33,7 @@ LOG="activity logqueue logfiles"
 CAMERA="director searchpace searchthread camcheck camsearch gameclock frameclock roadside spots shotplan zoommix roadview gamebalance racepath pathstore style camtype shottype shake shakesearch gamecams carbox carsize camswitch camwatch camtrail"
 link probe.exe "" probe carfind $CORE
 # roadside.exe: the settings window + camera thread + installer, no console.
-link roadside.exe "-mwindows -lws2_32 -lcomctl32" roadside_res roadside_main window giveway focushelp gamewatch win_ui win_slots win_types win_shots proton engine racelines finewait slowsteps version $LOG \
+link roadside.exe "-mwindows -lws2_32 -lcomctl32 -lcomdlg32" roadside_res roadside_main window giveway focushelp gamewatch win_ui win_slots win_types win_shots proton engine racelines finewait slowsteps version $LOG \
     $CAMERA $INSTALL $CORE
 link path_test.exe -lws2_32 path_test racelines gameclock gameproc pathstore racepath spots shotplan zoommix roadview gamebalance style camtype shottype slotconfig slots
 link director_test.exe -lws2_32 director_test $CAMERA slotconfig slots camfile $LOG $CORE

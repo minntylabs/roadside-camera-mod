@@ -29,6 +29,7 @@ WHAT'S IN THE FOLDER
   roadside.ini         detailed camera settings (distances, heights...)
   cameras.ini          what each replay camera shows, and your own camera
                        types (the window writes it)
+  game_folder.txt      where the game is, if you used "Locate game"
   GameCameras.xml      the game's own replay cameras, copied unchanged
                        from the game, so the mod can install while the
                        game is closed; the mod adds its cameras to them
@@ -68,8 +69,8 @@ game runs: changes apply from the next shot, even in a replay that is
 playing. Only renaming or deleting a camera type that is in a slot
 waits until the game is closed (the game's menu shows its name).
 
-If the window says the game folder was not found, move this folder into
-the game folder (the one with forzahorizon6.exe in it) and try again.
+If the window says the game was not found, click "Locate game" and choose
+forzahorizon6.exe in the game folder. The mod remembers where it is.
 
 To remove the mod: close roadside.exe, then delete this folder.
 

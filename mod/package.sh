@@ -29,7 +29,7 @@ sed -i 's/\r*$/\r/' "$new/roadside.ini"
 # are, everything else (race lines too) goes. Files are deleted, not
 # overwritten: a reopen.sh still running keeps its own copy.
 mkdir -p "$out"
-find "$out" -mindepth 1 -maxdepth 1 ! -name roadside.ini ! -name cameras.ini ! -name logs ! -name '*.log' \
+find "$out" -mindepth 1 -maxdepth 1 ! -name roadside.ini ! -name cameras.ini ! -name game_folder.txt ! -name logs ! -name '*.log' \
     -exec rm -rf {} +
 if [ -f "$out/roadside.ini" ]; then rm "$new/roadside.ini"; fi
 mv "$new"/* "$out/"

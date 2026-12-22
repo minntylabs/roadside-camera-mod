@@ -1,4 +1,5 @@
 #include "gamedir.h"
+#include "files.h"
 
 #include <windows.h>
 #include <tlhelp32.h>
@@ -11,6 +12,7 @@
 
 namespace {
 const char* GAME_EXE = "forzahorizon6.exe";
+const char* SAVED = "\\game_folder.txt";
 
 std::string parent(const std::string& p) {
     size_t k = p.find_last_of("\\/");
@@ -84,6 +86,17 @@ bool is_game_folder(const std::string& dir) {
     return GetFileAttributesA((dir + "\\" + GAME_EXE).c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
+bool save_game_folder(const std::string& mod_dir, const std::string& game) {
+    return write_file(mod_dir + SAVED, std::vector<unsigned char>(game.begin(), game.end()));
+}
+
+std::string saved_game_folder(const std::string& mod_dir) {
+    std::ifstream f(mod_dir + SAVED);
+    std::string dir;
+    std::getline(f, dir);
+    return !dir.empty() && is_game_folder(dir) ? dir : "";
+}
+
 std::string find_game_folder(const std::string& start) {
     for (std::string d = start; !d.empty(); d = parent(d))
         if (is_game_folder(d)) return d;
@@ -93,5 +106,5 @@ std::string find_game_folder(const std::string& start) {
         std::string d = lib + "\\steamapps\\common\\ForzaHorizon6";
         if (is_game_folder(d)) return d;
     }
-    return "";
+    return saved_game_folder(start);
 }
