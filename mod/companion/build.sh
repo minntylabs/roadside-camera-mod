@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 out=../../build
 mkdir -p "$out"
 CXX=${CXX:-x86_64-w64-mingw32-g++}
+WINDRES=${WINDRES:-x86_64-w64-mingw32-windres}
 FLAGS="-O2 -s -static -std=c++17 -Wall"
 OBJ="$out/obj"   # compiled fresh every time, several files at once
 rm -rf "$OBJ"
@@ -16,6 +17,7 @@ echo "#define MOD_VERSION \"$version\"" > "$OBJ/build_version.h"
 FLAGS="$FLAGS -I$OBJ"
 JOBS=$(( ($(nproc) + 1) / 2 ))
 ls src/*.cpp tests/*.cpp | xargs -P "$JOBS" -I{} sh -c '$CXX $FLAGS -c -o "$OBJ/$(basename "$1" .cpp).o" "$1"' _ {}
+$WINDRES -I src -o "$OBJ/roadside_res.o" src/roadside.rc   # the icon
 
 # link <program> <flags> <file names without .cpp>
 link() {
@@ -30,7 +32,7 @@ LOG="activity logqueue logfiles"
 CAMERA="director searchpace searchthread camcheck camsearch gameclock frameclock roadside spots shotplan zoommix roadview gamebalance racepath pathstore style camtype shottype shake shakesearch gamecams carbox carsize camswitch camwatch camtrail"
 link probe.exe "" probe carfind $CORE
 # roadside.exe: the settings window + camera thread + installer, no console.
-link roadside.exe "-mwindows -lws2_32 -lcomctl32" roadside_main window giveway focushelp gamewatch win_ui win_slots win_types win_shots proton engine racelines finewait slowsteps version $LOG \
+link roadside.exe "-mwindows -lws2_32 -lcomctl32" roadside_res roadside_main window giveway focushelp gamewatch win_ui win_slots win_types win_shots proton engine racelines finewait slowsteps version $LOG \
     $CAMERA $INSTALL $CORE
 link path_test.exe -lws2_32 path_test racelines gameclock gameproc pathstore racepath spots shotplan zoommix roadview gamebalance style camtype shottype slotconfig slots
 link director_test.exe -lws2_32 director_test $CAMERA slotconfig slots camfile $LOG $CORE

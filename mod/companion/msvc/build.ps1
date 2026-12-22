@@ -18,6 +18,9 @@ if (-not $version) { $version = 'unknown version' }
 $src = Get-ChildItem src\*.cpp, tests\*.cpp | ForEach-Object FullName
 cl /nologo /c /MP8 /O2 /MT /std:c++17 /EHsc /utf-8 /W3 "/I$PSScriptRoot" "/I$obj" /FIcompat.h "/Fo$obj\" $src
 if ($LASTEXITCODE) { throw 'compiling failed' }
+# The icon.
+rc /nologo /I src "/fo$obj\roadside_res.res" src\roadside.rc
+if ($LASTEXITCODE) { throw 'compiling the icon failed' }
 
 # What goes into each program: the CORE=... and link lines of build.sh.
 $vars = @{}
@@ -28,7 +31,7 @@ foreach ($line in (Get-Content build.sh -Raw) -replace '\\\r?\n', ' ' -split '\r
     if ($line -notmatch '^link (\S+) ("[^"]*"|\S+) (.+)$') { continue }
     $exe = $Matches[1]
     $flags = $Matches[2].Trim('"') -split ' '
-    $objs = $Matches[3].Trim() -split '\s+' | ForEach-Object { "$obj\$_.obj" }
+    $objs = $Matches[3].Trim() -split '\s+' | ForEach-Object { if ($_ -like '*_res') { "$obj\$_.res" } else { "$obj\$_.obj" } }
     $sub = if ($flags -contains '-mwindows') { 'WINDOWS' } else { 'CONSOLE' }
     $libs = @($flags | Where-Object { $_ -like '-l*' } | ForEach-Object { $_.Substring(2) + '.lib' })
     $libs += 'user32.lib', 'gdi32.lib', 'shell32.lib', 'advapi32.lib', 'ole32.lib', 'comdlg32.lib'

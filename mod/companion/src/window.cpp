@@ -507,7 +507,7 @@ int SettingsWindow::run(HINSTANCE inst) {
     wc.lpfnWndProc = proc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
+    wc.hIcon = LoadIconA(inst, MAKEINTRESOURCEA(1));   // roadside.rc
     wc.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
     wc.lpszClassName = CLASS_NAME;
     RegisterClassA(&wc);
