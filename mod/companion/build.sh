@@ -6,6 +6,7 @@ out=../../build
 mkdir -p "$out"
 CXX=${CXX:-x86_64-w64-mingw32-g++}
 WINDRES=${WINDRES:-x86_64-w64-mingw32-windres}
+command -v "$WINDRES" >/dev/null || WINDRES=windres   # its name in MSYS2
 FLAGS="-O2 -s -static -std=c++17 -Wall"
 OBJ="$out/obj"   # compiled fresh every time, several files at once
 rm -rf "$OBJ"
