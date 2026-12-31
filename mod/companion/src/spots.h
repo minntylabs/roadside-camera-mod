@@ -3,8 +3,7 @@
 // the end the shot planner gave it: the car well past the camera, still in
 // view (or the replay jumps away from it), then the shot planner (shotplan.h) picks the next one.
 // The first shot starts at once, paused or not.
-// It is also told how long each shot was really on screen: only time in
-// which the replay played forwards counts, not pauses or rewinding.
+// When the replay is restarted, the planner forgets the shots so far.
 #pragma once
 #include "shotplan.h"
 #include <deque>
@@ -23,13 +22,13 @@ public:
 
 private:
     void start(const Shot& next, double progress, Shot& shot);
-    void count_time(double now, double t, double progress);
+    void notice_restart(double t, double progress);
     const RacePath& path_;
     ShotPlanner planner_;
     Shot shot_;
     double start_prog_ = 0;   // car's progress when the shot began
     bool have_ = false;
-    bool timing_ = false;     // last_* are set:
-    double last_now_ = 0, last_t_ = 0;   // when the replay last moved, and to which race time
+    bool timing_ = false;     // last_t_ is set:
+    double last_t_ = 0;       // race time at the last update
     std::deque<std::pair<double, double>> hist_;   // (time, progress)
 };

@@ -380,7 +380,7 @@ bool SlotConfig::save(const std::string& path) const {
     // Before the other sections: versions without this one then only warn.
     out += "\r\n# BUILT-IN CAMERA TYPES: your changes to how they mix in the game's own\r\n"
            "# cameras, one [built-in type] section each (none = as they come).\r\n"
-           "# include_game_cameras: never, rarely (10% of the viewing time), sometimes\r\n"
+           "# include_game_cameras: never, rarely (10% of the shots), sometimes\r\n"
            "# (25%), often (50%) or mostly (75%). game_camera_length: how long each of their\r\n"
            "# shots lasts, short (3-5 s), medium (5-8 s), long (8-12 s) or very long (12-20 s).\r\n"
            "# game_cameras_to_include: the game's names for them (see SLOTS) with commas\r\n"

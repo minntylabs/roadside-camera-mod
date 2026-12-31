@@ -24,20 +24,12 @@ const double LOW_HIGHER[] = {0, 0.25, 0.5};                 // ...or this much f
 const double LENS_LEAST = 0.6;   // long lens: at least this share of long_min away
 const double PAST[] = {8.0, 3.0};   // m: how far the car is past the camera in a shot that starts so
 const double PAST_SECS = 6.0;    // s: ...and how long that shows it at most
-const double BUILTIN_SECS = 6.0;   // s: about how long a medium built-in shot lasts
 
 enum Family { FRoadside, FLow, FHigh, FLong, FHand, NFAMILY };
 
 // The longest a shot of game camera `v` may last (s).
 double game_limit(const GameCamChoice::View& v) {
     return v.secs > 0 ? std::max(v.secs, GAME_LEAST) : std::numeric_limits<double>::infinity();
-}
-
-// The average of a random time in `r` that is cut off at `limit`.
-double average_secs(const SecsRange& r, double limit) {
-    if (limit >= r.max) return (r.min + r.max) / 2;
-    if (limit <= r.min) return limit;
-    return ((limit * limit - r.min * r.min) / 2 + limit * (r.max - limit)) / (r.max - r.min);
 }
 
 // Distance from `p` to the segment a-b.
@@ -239,35 +231,12 @@ bool ShotPlanner::make_game(double prog, double t, Shot& out) {
     return true;
 }
 
-double ShotPlanner::game_secs() const {
-    double total = 0;
-    int types = 0;
-    for (const GameCamChoice& c : s_.game_cams) {   // equally likely, and so are the views of each
-        if (c.views.empty()) continue;
-        double secs = 0;
-        for (const auto& v : c.views) secs += average_secs(s_.game_secs, game_limit(v));
-        total += secs / double(c.views.size()), ++types;
-    }
-    return types ? total / types : average_secs(s_.game_secs, s_.game_secs.max);
-}
-
-double ShotPlanner::other_secs() const {
-    const ShotMix& m = s_.mix;
-    auto w = [](double often) { return std::max(often, 0.0); };
-    double times = w(m.time_short) + w(m.time_medium) + w(m.time_long);
-    double scale = times > 0 ? (w(m.time_short) * s_.short_scale + w(m.time_medium) + w(m.time_long) * s_.long_scale) / times : 1.0;
-    double often = w(m.roadside) + w(m.low) + w(m.high) + w(m.long_lens) + w(m.handheld);
-    double secs = often * BUILTIN_SECS * m.distance * scale;
-    for (const WeightedShot& c : s_.customs) often += w(c.often), secs += w(c.often) * c.shot.secs;
-    return often > 0 ? std::max(secs / often, 1.0) : BUILTIN_SECS;
-}
-
 bool ShotPlanner::want_game() {
     // No choice between the two kinds: nothing to make up for later either.
     bool possible = s_.game_share > 0 && !s_.game_cams.empty();
     if (!possible || only_game_cams()) return balance_.off(), possible;
     balance_.set_share(s_.game_share);
-    return balance_.pick(game_secs(), other_secs(), rng_);
+    return balance_.pick(rng_);
 }
 
 double ShotPlanner::side_of(const Shot& shot) const {
@@ -400,6 +369,7 @@ void ShotPlanner::set_zoom(Shot& shot) {
 
 Shot ShotPlanner::next(double prog, double speed, double t) {
     Shot shot = choose(prog, speed, t);
+    balance_.chosen(shot.type == Shot::Game);
     set_zoom(shot);
     return shot;
 }

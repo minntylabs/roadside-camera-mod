@@ -1,4 +1,4 @@
-// Offline check of the game cameras' share of the viewing time
+// Offline check of the game cameras' share of the shots
 // (gamebalance.h), no game needed: share_test.exe <folder with a race line>
 // Quick: plays the race line as ten replays, 20 steps a second. Two for each
 // "Game camera shot length", one with pauses, rewinds and a restart, one in
@@ -25,12 +25,10 @@ void check(const char* what, bool ok) {
 
 // What the viewer saw.
 struct Seen {
-    double game = 0, other = 0;           // s
-    int shots = 0, repeats = 0;           // repeats: the same game camera twice running
+    int shots = 0, game = 0, repeats = 0;           // repeats: the same game camera twice running
     double shortest = 1e9, longest = 0;   // game camera shots that ran to their end (s); shortest: of cameras standing still
     int frozen = 0;                       // moving game cameras on screen after their movement ended
-    std::map<std::string, int> cams;
-    double share() const { return game + other > 0 ? game / (game + other) : 0; }
+    double share() const { return shots ? double(game) / shots : 0; }
 };
 
 class Player {
@@ -44,14 +42,10 @@ public:
         for (last_ = first_; line.at_time(last_ + STEP, prog, p);) last_ += STEP;
         t_ = first_;
     }
-    double length() const { return last_ - first_; }
     bool ended() const { return t_ >= last_; }
     void restart() { t_ = first_, have_ = false, last_cam_.clear(); }
     void play(double secs, Seen& seen) {
-        for (int n = int(secs / STEP); n > 0 && !ended(); --n) {
-            if (have_) (shot_.type == Shot::Game ? seen.game : seen.other) += STEP;
-            step(STEP, &seen);
-        }
+        for (int n = int(secs / STEP); n > 0 && !ended(); --n) step(STEP, &seen);
     }
     void rewind(double secs) {
         for (int n = int(secs / STEP); n > 0 && t_ - 4 * STEP > first_; --n) step(-4 * STEP, nullptr);
@@ -78,7 +72,7 @@ private:
                 seen->frozen += moves > 0 && t_ - began_ > std::max(moves, 3.0) + 0.2;
             }
             ++seen->shots;
-            if (game) ++seen->cams[next.custom], seen->repeats += next.custom == last_cam_;
+            if (game) ++seen->game, seen->repeats += next.custom == last_cam_;
         }
         if (game) last_cam_ = next.custom;
         shot_ = next, have_ = true, cut_short_ = false, began_ = t_;
@@ -107,7 +101,7 @@ void check_length(const RacePath& line, int length) {
     Seen s;
     for (int n = 0; n < 2; ++n)
         for (p.restart(); !p.ended();) p.play(10, s);
-    std::printf("%-9s: %4.1f%% of the time (25%% wanted), shots %.1f-%.1f s\n", LENGTHS[length], 100 * s.share(), s.shortest, s.longest);
+    std::printf("%-9s: %d of %d shots (25%% wanted), each %.1f-%.1f s\n", LENGTHS[length], s.game, s.shots, s.shortest, s.longest);
     const SecsRange range = GAME_SECS[length];
     check("as long as chosen", s.shortest >= range.min - 0.1 && s.longest > 0 && s.longest <= range.max + 0.2);
     check("a moving camera's shot ends with its movement", s.frozen == 0);
@@ -115,22 +109,20 @@ void check_length(const RacePath& line, int length) {
     check("share roughly right", s.share() > 0.10 && s.share() < 0.45);
 }
 
-// Only the time really watched counts.
+// Each shot counts once, when it is chosen.
 void check_viewer(const RacePath& line) {
     const Style st = style(GAME_OFTEN, GAME_VERY_LONG);
     Player p(line, st);
     Seen s;
     double before = 0;
-    for (int k = 0; k < 20 && std::fabs(before) < 1; ++k) p.play(3, s), before = p.owed();
+    for (int k = 0; k < 20 && std::fabs(before) < 0.4; ++k) p.play(3, s), before = p.owed();
     p.pause(60);
-    check("a pause changes nothing", std::fabs(before) >= 1 && std::fabs(p.owed() - before) < 0.2);
-    before = p.owed(), p.rewind(1);
-    check("rewinding itself changes nothing", std::fabs(p.owed() - before) < 0.2);
+    check("a pause changes nothing", std::fabs(before) >= 0.4 && p.owed() == before);
     p.play(20, s), p.restart(), p.pause(1);
     check("a restart starts the count again", p.owed() == 0);
     s = Seen();
     for (int k = 0; k < 6; ++k) p.play(17, s), p.pause(30), p.play(9, s), p.rewind(1);
-    std::printf("with pauses and rewinds: %.1f%% of the time (50%% wanted)\n", 100 * s.share());
+    std::printf("with pauses and rewinds: %d of %d shots (50%% wanted)\n", s.game, s.shots);
     check("share roughly right with pauses and rewinds", s.share() > 0.25 && s.share() < 0.75);
 }
 
@@ -154,7 +146,7 @@ void check_changes(const RacePath& line) {
     const double owed = p.owed();
     st = style(GAME_MOSTLY, GAME_VERY_LONG);
     p.pause(1);
-    check("a new length keeps the count", std::fabs(p.owed() - owed) < 0.2);
+    check("a new length keeps the count", p.owed() == owed);
     next_shot();
     while (!p.ended()) p.play(10, longer);
     check("a new length from the next shot", longer.longest > 0 && longer.shortest >= 11.9);

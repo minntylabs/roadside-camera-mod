@@ -3,8 +3,8 @@
 #include <cmath>
 
 namespace {
-const double LIMIT = 2.0;   // never make up for more than this many shots of each kind
-const double PULL = 3.0;    // how strongly what is owed changes the odds (more: closer to the share, less random)
+const double LIMIT = 2.0;   // never make up for more than this many shots
+const double PULL = 1.5;    // how strongly what is owed changes the odds (more: closer to the share, less random)
 }
 
 void GameBalance::set_share(double share) {
@@ -12,15 +12,12 @@ void GameBalance::set_share(double share) {
     share_ = share;
 }
 
-void GameBalance::shown(bool game, double secs) {
-    if (share_ > 0) owed_ += (share_ - (game ? 1.0 : 0.0)) * secs;
+void GameBalance::chosen(bool game) {
+    if (share_ > 0) owed_ = std::min(std::max(owed_ + share_ - (game ? 1.0 : 0.0), -LIMIT), LIMIT);
 }
 
-bool GameBalance::pick(double game_secs, double other_secs, std::mt19937& rng) {
-    const double limit = LIMIT * (game_secs + other_secs);
-    owed_ = std::min(std::max(owed_, -limit), limit);
+bool GameBalance::pick(std::mt19937& rng) const {
     // Odds that give the share on average, moved by what is owed.
-    double odds = share_ / game_secs / ((1.0 - share_) / other_secs);
-    odds *= std::exp(PULL * owed_ / (game_secs + other_secs));
+    const double odds = share_ / (1.0 - share_) * std::exp(PULL * owed_);
     return std::uniform_real_distribution<double>(0, 1)(rng) < odds / (1.0 + odds);
 }

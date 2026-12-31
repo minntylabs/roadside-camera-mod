@@ -8,7 +8,7 @@ const int ROW_H = 32, TICK_H = 26;
 const char* BUILTIN_MARK = "  (built in)";
 
 const Choice OFTEN[] = {{"Never", 0}, {"Rarely", 1}, {"Sometimes", 2}, {"Often", 3}};
-// Share of the viewing time (GAME_SHARE), in GameLevel order.
+// Share of the shots (GAME_SHARE), in GameLevel order.
 const Choice GAME_TIME[GAME_LEVELS] = {{"Never", GAME_NEVER}, {"Rarely (10%)", GAME_RARELY},
     {"Sometimes (25%)", GAME_SOMETIMES}, {"Often (50%)", GAME_OFTEN}, {"Mostly (75%)", GAME_MOSTLY}};
 // How long each game camera shot lasts (GAME_SECS), in GameLength order.
@@ -113,7 +113,7 @@ int TypesPage::build_shot_rows(int y) {
     return y;
 }
 
-// How much of the time the game's cameras show, how long each shot is, and a checkbox for each of them.
+// How many of the shots are game cameras, how long each shot is, and a checkbox for each of them.
 void TypesPage::build_game_rows(int y) {
     shot_rows_.push_back(add("STATIC", "Include game cameras", SS_LEFT, RX, y + 4, LABEL_W, 24, 0, host_.ui->bold));
     game_level_ = add("COMBOBOX", "", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, RX + LABEL_W, y, COMBO_W + 20, 200,

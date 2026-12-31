@@ -43,8 +43,8 @@ struct ShotWeight {
     double often = 0;   // relative weight, as ShotMix
 };
 
-// How much of the viewing time shows game cameras, however many of them are
-// ticked and however long the other shots are (gamebalance.h).
+// How many of the shots are game cameras, however many of them are ticked
+// (gamebalance.h). Longer game camera shots so show them for more of the time.
 enum GameLevel { GAME_NEVER, GAME_RARELY, GAME_SOMETIMES, GAME_OFTEN, GAME_MOSTLY, GAME_LEVELS };
 constexpr double GAME_SHARE[GAME_LEVELS] = {0, 0.10, 0.25, 0.50, 0.75};
 // How long each game camera shot lasts: a random time in this range.
@@ -59,7 +59,7 @@ struct CameraType {
     std::string name;   // as shown in the game's replay camera menu
     ShotMix mix;
     std::vector<ShotWeight> shots;   // custom shot types (only those with a weight)
-    // The game's own cameras in the mix: their share of the time
+    // The game's own cameras in the mix: their share of the shots
     // (GAME_SHARE), how long each shot is (GAME_SECS), and which replay camera
     // types (slots.h) are ticked; length and ticks are kept at Never. Every
     // ticked one is as likely as the others.

@@ -11,8 +11,8 @@
 //              time, from the car's real progress along the race line.
 //   Game     - one of the game's own cameras (for a time in Style::game_secs).
 // First GameBalance (gamebalance.h) decides between a game camera and the
-// rest, by their share of the viewing time so far. Game cameras are all equally likely, but not the same one
-// twice running. The rest are weighted by the settings and avoid repeating
+// rest, by their share of the shots so far (the opening shot doesn't count).
+// Game cameras are all equally likely, but not the same one twice running. The rest are weighted by the settings and avoid repeating
 // the same type (never three in a row, not counting game cameras between). Each built-in shot is also short,
 // medium or long (weighted too): it starts and ends nearer to / further
 // from the camera. No camera stands nearer than MIN_OFFSET to the
@@ -68,8 +68,6 @@ public:
     // while paused: a plain roadside shot from close by, whatever the mix
     // says, so the car is large and hardly ever hidden.
     Shot opening(double prog, double t);
-    // Shot `shot` was on screen for another `secs` s.
-    void shown(const Shot& shot, double secs) { balance_.shown(shot.type == Shot::Game, secs); }
     // Forget the recent shots (replay restarted).
     void reset() { balance_.reset(), zooms_.reset(1), last_[0] = last_[1] = -1, last_game_.clear(), last_cam_ = -1; }
 
@@ -120,8 +118,6 @@ private:
     double max_secs(double scale) const { return s_.shot_max * scale; }
     bool only_game_cams() const;   // nothing else is ever used by this camera type
     bool want_game();              // should the next shot be a game camera?
-    double game_secs() const;      // how long this camera type's game camera shots last on average (s)
-    double other_secs() const;     // about how long this camera type's other shots last (s)
     double progress_at(double t) const;   // car's progress at race time t (line end after it)
     Shot::Length pick_length();
     double scale_of(Shot::Length l) const;
