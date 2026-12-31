@@ -1,6 +1,7 @@
 #include "shotplan.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -11,8 +12,7 @@ const double SIGHT_STEP = 5.0;  // m between line points checked for the line of
 const double CAND_STEP = 10.0;  // m between long-lens camera places tried
 const double NEVER_GAP = 30.0;  // m: custom "never passes" shots end at least this far from the camera
 
-const double GAME_MIN = 3.0, GAME_MAX = 5.0;   // s: how long game camera shots last...
-const double GAME_LEAST = 3.0;  // ...unless the camera's movement ends sooner (but at least this)
+const double GAME_LEAST = 3.0;  // s: a moving game camera's shot ends with its movement, but lasts at least this long
 const double OPEN_SECS = 1.2, OPEN_MIN = 15.0, OPEN_MAX = 45.0;   // s, m: how far ahead of the car the opening shot stands
 const double LEAST_SECS = 2.5;   // s: a shot that had to be changed lasts at least this long...
 const double AWAY_SECS = 1.0;    // ...and shows the car driving away for this long
@@ -27,6 +27,18 @@ const double PAST_SECS = 6.0;    // s: ...and how long that shows it at most
 const double BUILTIN_SECS = 6.0;   // s: about how long a medium built-in shot lasts
 
 enum Family { FRoadside, FLow, FHigh, FLong, FHand, NFAMILY };
+
+// The longest a shot of game camera `v` may last (s).
+double game_limit(const GameCamChoice::View& v) {
+    return v.secs > 0 ? std::max(v.secs, GAME_LEAST) : std::numeric_limits<double>::infinity();
+}
+
+// The average of a random time in `r` that is cut off at `limit`.
+double average_secs(const SecsRange& r, double limit) {
+    if (limit >= r.max) return (r.min + r.max) / 2;
+    if (limit <= r.min) return limit;
+    return ((limit * limit - r.min * r.min) / 2 + limit * (r.max - limit)) / (r.max - r.min);
+}
 
 // Distance from `p` to the segment a-b.
 double seg_dist(Vec3 p, Vec3 a, Vec3 b) {
@@ -214,9 +226,8 @@ bool ShotPlanner::make_game(double prog, double t, Shot& out) {
     for (const auto& v : c.views)
         if (v.cam != last_cam_ || c.views.size() == 1) views.push_back(v);
     const auto& v = views[pick(views.size())];
-    double secs = std::uniform_real_distribution<double>(GAME_MIN, GAME_MAX)(rng_);
-    if (v.secs > 0) secs = std::min(secs, std::max(v.secs, GAME_LEAST));
-    double end = progress_at(t + secs);
+    double secs = std::uniform_real_distribution<double>(s_.game_secs.min, s_.game_secs.max)(rng_);
+    double end = progress_at(t + std::min(secs, game_limit(v)));
     if (end - prog < 1.0) return false;
     out = Shot{};
     out.type = Shot::Game;
@@ -226,6 +237,18 @@ bool ShotPlanner::make_game(double prog, double t, Shot& out) {
     out.pos = path_.point(end);
     last_game_ = c.name, last_cam_ = v.cam;
     return true;
+}
+
+double ShotPlanner::game_secs() const {
+    double total = 0;
+    int types = 0;
+    for (const GameCamChoice& c : s_.game_cams) {   // equally likely, and so are the views of each
+        if (c.views.empty()) continue;
+        double secs = 0;
+        for (const auto& v : c.views) secs += average_secs(s_.game_secs, game_limit(v));
+        total += secs / double(c.views.size()), ++types;
+    }
+    return types ? total / types : average_secs(s_.game_secs, s_.game_secs.max);
 }
 
 double ShotPlanner::other_secs() const {
@@ -244,7 +267,7 @@ bool ShotPlanner::want_game() {
     bool possible = s_.game_share > 0 && !s_.game_cams.empty();
     if (!possible || only_game_cams()) return balance_.off(), possible;
     balance_.set_share(s_.game_share);
-    return balance_.pick((GAME_MIN + GAME_MAX) / 2, other_secs(), rng_);
+    return balance_.pick(game_secs(), other_secs(), rng_);
 }
 
 double ShotPlanner::side_of(const Shot& shot) const {

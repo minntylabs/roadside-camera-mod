@@ -47,6 +47,10 @@ struct ShotWeight {
 // ticked and however long the other shots are (gamebalance.h).
 enum GameLevel { GAME_NEVER, GAME_RARELY, GAME_SOMETIMES, GAME_OFTEN, GAME_MOSTLY, GAME_LEVELS };
 constexpr double GAME_SHARE[GAME_LEVELS] = {0, 0.10, 0.25, 0.50, 0.75};
+// How long each game camera shot lasts: a random time in this range.
+struct SecsRange { double min, max; };   // s
+enum GameLength { GAME_SHORT, GAME_MEDIUM, GAME_LONG, GAME_VERY_LONG, GAME_LENGTHS };
+constexpr SecsRange GAME_SECS[GAME_LENGTHS] = {{3, 5}, {5, 8}, {8, 12}, {12, 20}};
 // Which of the game's replay camera types (slots.h) are in the mix.
 using GameTicks = std::array<bool, SLOT_COUNT>;
 GameTicks default_game_ticks();
@@ -56,9 +60,11 @@ struct CameraType {
     ShotMix mix;
     std::vector<ShotWeight> shots;   // custom shot types (only those with a weight)
     // The game's own cameras in the mix: their share of the time
-    // (GAME_SHARE), and which replay camera types (slots.h) are ticked; the
-    // ticks are kept at Never. Every ticked one is as likely as the others.
+    // (GAME_SHARE), how long each shot is (GAME_SECS), and which replay camera
+    // types (slots.h) are ticked; length and ticks are kept at Never. Every
+    // ticked one is as likely as the others.
     int game_level = GAME_NEVER;
+    int game_length = GAME_SHORT;
     GameTicks game_ticks = default_game_ticks();
     bool needs_game_cams = false;   // never without game cameras (one built-in type)
     // Puts a level and ticks that such a type can't have back to its defaults.

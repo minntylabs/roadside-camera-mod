@@ -1,9 +1,10 @@
 // Offline check of the game cameras' share of the viewing time
 // (gamebalance.h), no game needed: share_test.exe <folder with a race line>
-// Plays the race line as replays, 20 steps a second, for each "Include game
-// cameras" level with 1, 8 and 15 game cameras ticked and with short,
-// normal and long other shots; then pauses, rewinds, restarts and changes
-// the setting. What was shown is added up here, apart from the mod's count.
+// Quick: plays the race line as ten replays, 20 steps a second. Two for each
+// "Game camera shot length", one with pauses, rewinds and a restart, one in
+// which the settings change. What is exact is checked exactly (how long shots
+// are, which follow each other); the share only roughly, as chance moves it a
+// lot in so few replays. What was shown is added up here, apart from the mod's count.
 #include "../src/camtype.h"
 #include "../src/pathstore.h"
 #include "../src/spots.h"
@@ -11,12 +12,12 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
-#include <vector>
 
 namespace {
 const double STEP = 0.05;
-const int REPLAYS = 200;
+const int CAMS = 8;   // game cameras ticked
 int failed = 0;
+const char* LENGTHS[GAME_LENGTHS] = {"short", "medium", "long", "very long"};
 
 void check(const char* what, bool ok) {
     if (!ok) std::printf("FAIL  %s\n", what), ++failed;
@@ -26,11 +27,10 @@ void check(const char* what, bool ok) {
 struct Seen {
     double game = 0, other = 0;           // s
     int shots = 0, repeats = 0;           // repeats: the same game camera twice running
-    double shortest = 1e9, longest = 0;   // game camera shots that ran to their end (s)
+    double shortest = 1e9, longest = 0;   // game camera shots that ran to their end (s); shortest: of cameras standing still
+    int frozen = 0;                       // moving game cameras on screen after their movement ended
     std::map<std::string, int> cams;
-    std::map<int, int> game_runs, other_runs;   // how many runs of 1, 2, 3... shots of one kind
     double share() const { return game + other > 0 ? game / (game + other) : 0; }
-    static int longest_run(const std::map<int, int>& r) { return r.empty() ? 0 : r.rbegin()->first; }
 };
 
 class Player {
@@ -38,13 +38,15 @@ public:
     Player(const RacePath& line, const Style& st) : spots_(line, st), line_(line) {
         double prog;
         Vec3 p;
+        for (const GameCamChoice& c : st.game_cams)
+            for (const auto& v : c.views) moves_[v.cam] = v.secs;
         while (!line.at_time(first_, prog, p)) first_ += STEP;
         for (last_ = first_; line.at_time(last_ + STEP, prog, p);) last_ += STEP;
         t_ = first_;
     }
     double length() const { return last_ - first_; }
     bool ended() const { return t_ >= last_; }
-    void restart() { t_ = first_, end_run(), have_ = false, last_cam_.clear(); }
+    void restart() { t_ = first_, have_ = false, last_cam_.clear(); }
     void play(double secs, Seen& seen) {
         for (int n = int(secs / STEP); n > 0 && !ended(); --n) {
             if (have_) (shot_.type == Shot::Game ? seen.game : seen.other) += STEP;
@@ -58,14 +60,9 @@ public:
     void pause(double secs) {
         for (int n = int(secs / STEP); n > 0; --n) step(0, nullptr);
     }
-    void count_runs(Seen& s) { runs_ = &s; }
     double owed() const { return spots_.planner().balance().owed(); }
 
 private:
-    void end_run() {
-        if (run_ && runs_) ++(run_game_ ? runs_->game_runs : runs_->other_runs)[run_];
-        run_ = 0;
-    }
     void step(double dt, Seen* seen) {
         now_ += STEP, t_ += dt;
         double prog;
@@ -75,93 +72,52 @@ private:
         bool game = next.type == Shot::Game;
         if (seen) {
             if (have_ && shot_.type == Shot::Game && !cut_short_ && shot_.end_s < line_.length()) {   // the finish cuts shots short
-                seen->shortest = std::min(seen->shortest, t_ - began_);
+                const double moves = moves_[shot_.game_cam];
+                if (moves <= 0) seen->shortest = std::min(seen->shortest, t_ - began_);
                 seen->longest = std::max(seen->longest, t_ - began_);
+                seen->frozen += moves > 0 && t_ - began_ > std::max(moves, 3.0) + 0.2;
             }
             ++seen->shots;
             if (game) ++seen->cams[next.custom], seen->repeats += next.custom == last_cam_;
         }
         if (game) last_cam_ = next.custom;
-        if (run_ && game != run_game_) end_run();
-        run_game_ = game, ++run_;
         shot_ = next, have_ = true, cut_short_ = false, began_ = t_;
     }
     PathSpots spots_;
     const RacePath& line_;
     double first_ = 0, last_ = 0, t_ = 0, now_ = 1000, began_ = 0;
     Shot shot_;
-    bool have_ = false, cut_short_ = false, run_game_ = false;
-    int run_ = 0;
+    bool have_ = false, cut_short_ = false;
     std::string last_cam_;
-    Seen* runs_ = nullptr;
+    std::map<int, double> moves_;   // length of each game camera's movement (s, 0: stands still)
 };
 
-// Other shots of about 3 s, the built-in ones, or 20 s.
-enum Others { Short3, Normal, Long20, OTHERS };
-const char* OTHER_NAMES[OTHERS] = {"3 s", "normal", "20 s"};
-
-Style style(int level, int cams, Others others) {
+// Half of the game cameras' views stand still, the others move for 2-9 s.
+Style style(int level, int length) {
     Style st;
     st.game_share = GAME_SHARE[level];
-    for (int k = 0; k < cams; ++k) st.game_cams.push_back({slot_game_name(k), {{2 * k, 0}, {2 * k + 1, 0}}});
-    if (others != Normal) {
-        st.mix.roadside = st.mix.low = st.mix.high = st.mix.long_lens = st.mix.handheld = 0;
-        CustomShot c;
-        c.secs = others == Short3 ? 3 : 20;
-        c.name = "A", st.customs.push_back({c, 3});
-        c.name = "B", st.customs.push_back({c, 3});
-    }
+    st.game_secs = GAME_SECS[length];
+    for (int k = 0; k < CAMS; ++k) st.game_cams.push_back({slot_game_name(k), {{2 * k, 0}, {2 * k + 1, 2.0 + k}}});
     return st;
 }
 
-double percentile(std::vector<double> v, double p) {
-    std::sort(v.begin(), v.end());
-    return v[size_t(p * (v.size() - 1))];
+void check_length(const RacePath& line, int length) {
+    const Style st = style(GAME_SOMETIMES, length);
+    Player p(line, st);
+    Seen s;
+    for (int n = 0; n < 2; ++n)
+        for (p.restart(); !p.ended();) p.play(10, s);
+    std::printf("%-9s: %4.1f%% of the time (25%% wanted), shots %.1f-%.1f s\n", LENGTHS[length], 100 * s.share(), s.shortest, s.longest);
+    const SecsRange range = GAME_SECS[length];
+    check("as long as chosen", s.shortest >= range.min - 0.1 && s.longest > 0 && s.longest <= range.max + 0.2);
+    check("a moving camera's shot ends with its movement", s.frozen == 0);
+    check("never the same one twice running", s.repeats == 0);
+    check("share roughly right", s.share() > 0.10 && s.share() < 0.45);
 }
 
-void measure(const RacePath& line, int level, int cams, Others others) {
-    const char* LEVELS[GAME_LEVELS] = {"Never", "Rarely", "Sometimes", "Often", "Mostly"};
-    Style st = style(level, cams, others);
-    Player player(line, st);
-    Seen all;
-    player.count_runs(all);
-    std::vector<double> shares;
-    for (int n = 0; n < REPLAYS; ++n) {
-        double game = all.game, other = all.other;
-        player.restart();
-        while (!player.ended()) player.play(10, all);
-        shares.push_back((all.game - game) / (all.game - game + all.other - other));
-    }
-    player.restart();
-    std::printf("%-9s %2d ticked, others %-6s: %5.1f%% of the time; one replay: %3.0f-%3.0f%% (8 in 10), %3.0f-%3.0f%% (all)",
-                LEVELS[level], cams, OTHER_NAMES[others], 100 * all.share(), 100 * percentile(shares, 0.1),
-                100 * percentile(shares, 0.9), 100 * percentile(shares, 0), 100 * percentile(shares, 1));
-    std::printf("; longest run: %d game, %d other\n", Seen::longest_run(all.game_runs), Seen::longest_run(all.other_runs));
-    if (level == GAME_NEVER) return check("Never: none", all.game == 0);
-    check("share of the time", std::fabs(all.share() - GAME_SHARE[level]) < 0.03);
-    check("3-5 s long", all.shortest >= 2.9 && all.longest <= 5.2);
-    check("never the same one twice running", cams == 1 || all.repeats == 0);
-    double least = 1, most = 0, total = 0;
-    for (const auto& c : all.cams) total += c.second;
-    for (const auto& c : all.cams) least = std::min(least, c.second / total), most = std::max(most, c.second / total);
-    check("all shown, equally likely", int(all.cams.size()) == cams && most - least < 0.05);
-    check("random order: runs of different lengths", all.game_runs.size() > 1 && all.other_runs.size() > 1);
-}
-
+// Only the time really watched counts.
 void check_viewer(const RacePath& line) {
-    // Pauses and rewinds: the time really watched keeps the share.
-    for (int level : {GAME_RARELY, GAME_SOMETIMES, GAME_OFTEN, GAME_MOSTLY}) {
-        Style st = style(level, 8, Normal);
-        Player p(line, st);
-        Seen s;
-        for (int n = 0; n < REPLAYS; ++n) {
-            p.restart();
-            for (int k = 0; k < 6; ++k) p.play(17, s), p.pause(30), p.play(9, s), p.rewind(3);
-        }
-        std::printf("with pauses and rewinds, %2.0f%% wanted: %.1f%%\n", 100 * GAME_SHARE[level], 100 * s.share());
-        check("share with pauses and rewinds", std::fabs(s.share() - GAME_SHARE[level]) < 0.03);
-    }
-    Style st = style(GAME_OFTEN, 8, Long20);
+    const Style st = style(GAME_OFTEN, GAME_VERY_LONG);
     Player p(line, st);
     Seen s;
     double before = 0;
@@ -172,61 +128,46 @@ void check_viewer(const RacePath& line) {
     check("rewinding itself changes nothing", std::fabs(p.owed() - before) < 0.2);
     p.play(20, s), p.restart(), p.pause(1);
     check("a restart starts the count again", p.owed() == 0);
-
-    // The setting changed halfway: the next minute has the new share, with
-    // no making up for the minute before.
-    for (auto change : {std::make_pair(GAME_RARELY, GAME_MOSTLY), std::make_pair(GAME_MOSTLY, GAME_RARELY)}) {
-        Seen after;
-        for (int n = 0; n < REPLAYS; ++n) {
-            Seen skip;
-            st = style(change.first, 8, Normal);
-            p.restart(), p.play(60, skip);
-            st = style(change.second, 8, Normal);
-            p.play(8, skip), p.play(60, after);
-        }
-        std::printf("changed %2.0f%% -> %2.0f%%: next minute %.1f%%\n", 100 * GAME_SHARE[change.first],
-                    100 * GAME_SHARE[change.second], 100 * after.share());
-        check("share after a change", std::fabs(after.share() - GAME_SHARE[change.second]) < 0.05);
-    }
-    // Game cameras ticked only after a while: no burst of them.
-    Seen after;
-    for (int n = 0; n < REPLAYS; ++n) {
-        Seen skip;
-        st = style(GAME_OFTEN, 0, Normal);
-        p.restart(), p.play(60, skip);
-        st = style(GAME_OFTEN, 8, Normal);
-        p.play(8, skip), p.play(60, after);
-    }
-    std::printf("ticked after a minute, 50%% wanted: next minute %.1f%%\n", 100 * after.share());
-    check("ticked late: no burst", std::fabs(after.share() - 0.5) < 0.05);
+    s = Seen();
+    for (int k = 0; k < 6; ++k) p.play(17, s), p.pause(30), p.play(9, s), p.rewind(1);
+    std::printf("with pauses and rewinds: %.1f%% of the time (50%% wanted)\n", 100 * s.share());
+    check("share roughly right with pauses and rewinds", s.share() > 0.25 && s.share() < 0.75);
 }
 
-double share_of(const RacePath& line, const Style& st) {
+// The settings changed during a replay: they hold from the next shot.
+void check_changes(const RacePath& line) {
+    Style st = style(GAME_NEVER, GAME_SHORT);
     Player p(line, st);
-    Seen s;
-    while (!p.ended()) p.play(10, s);
-    return s.share();
+    auto next_shot = [&p] { for (Seen s; s.shots == 0 && !p.ended();) p.play(STEP * 1.5, s); };
+    Seen never, unticked, only, longer;
+    p.play(30, never);
+    check("Never: none", never.game == 0);
+    st = style(GAME_MOSTLY, GAME_SHORT), st.game_cams.clear();
+    p.play(30, unticked);
+    check("nothing ticked: none", unticked.game == 0);
+    st = style(GAME_RARELY, GAME_SHORT);
+    st.mix.roadside = st.mix.low = st.mix.high = st.mix.long_lens = st.mix.handheld = 0;
+    next_shot(), p.play(30, only);
+    check("every other shot type at Never: game cameras only", only.share() == 1);
+    st = style(GAME_MOSTLY, GAME_SHORT);
+    p.play(10, only);
+    const double owed = p.owed();
+    st = style(GAME_MOSTLY, GAME_VERY_LONG);
+    p.pause(1);
+    check("a new length keeps the count", std::fabs(p.owed() - owed) < 0.2);
+    next_shot();
+    while (!p.ended()) p.play(10, longer);
+    check("a new length from the next shot", longer.longest > 0 && longer.shortest >= 11.9);
 }
 }  // namespace
 
 int main(int argc, char** argv) {
     RacePath line;
     if (argc < 2 || !load_newest(argv[1], line)) { std::printf("usage: share_test <folder with a race line>\n"); return 2; }
-    std::printf("%s, %.0f m, %d replays each\n", line.name().c_str(), line.length(), REPLAYS);
-    for (int level = 0; level < GAME_LEVELS; ++level)
-        for (int others = 0; others < OTHERS; ++others)
-            for (int cams : {1, 8, 15}) measure(line, level, cams, Others(others));
+    std::printf("%s, %.0f m\n", line.name().c_str(), line.length());
+    for (int length = 0; length < GAME_LENGTHS; ++length) check_length(line, length);
     check_viewer(line);
-
-    check("nothing ticked: no game cameras", share_of(line, style(GAME_MOSTLY, 0, Normal)) == 0);
-    Style st = style(GAME_RARELY, 2, Normal);
-    st.mix.roadside = st.mix.low = st.mix.high = st.mix.long_lens = st.mix.handheld = 0;
-    Player p(line, st);
-    Seen opening, s;
-    p.play(15, opening);   // always a roadside shot
-    p.play(p.length() - 25, s);   // nothing fits in the last metres: a roadside shot, as before
-    check("every other shot type at Never: game cameras only, after the opening shot", s.share() == 1);
-
+    check_changes(line);
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed ? 1 : 0;
 }

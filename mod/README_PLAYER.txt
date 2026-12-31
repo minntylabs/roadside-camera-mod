@@ -35,7 +35,7 @@ The window has four tabs:
 
 Replay camera slots: these determine what camera types show up in the camera menu in game. You can create new camera types on the next tab, and select them here.
 
-Customize Cameras: Customise the six built-in camera types and your own. In the built-in ones you can only change the game cameras (see below). Click Copy (or New) to make your own, then choose how often it uses each built-in shot type. You can also make it use your own custom shot types (created in the next tab). Changes work straight away, even during a replay. If you want a camera type to include some shots using the game cameras, set a frequency in the 'Include game cameras' dropdown.
+Customize Cameras: Customise the six built-in camera types and your own. In the built-in ones you can only change the game cameras (see below). Click Copy (or New) to make your own, then choose how often it uses each built-in shot type. You can also make it use your own custom shot types (created in the next tab). Changes work straight away, even during a replay. If you want a camera type to include some shots using the game cameras, set a frequency in the 'Include game cameras' dropdown. 'Game camera shot length' sets how long each of those shots lasts, from 3-5 seconds up to 12-20 seconds. A game camera that moves may cut away sooner, when its movement ends.
 
 Custom Shots: design your own shot types. This is all self-explanatory. You adjust all the settings how you like. Change distance from the car's line, height, how long the shot lasts, whether it zooms, whether there's a handheld effect, etc. You can then select how frequently these shots get used, in the Customise Cameras tab (they will appear in the list of shots for a selected camera type).
 

@@ -21,7 +21,8 @@ bool same_game_cams(const SlotConfig& a, const SlotConfig& b) {
     auto ta = a.all(), tb = b.all();
     if (ta.size() != tb.size()) return false;
     for (size_t k = 0; k < ta.size(); ++k)
-        if (ta[k]->name != tb[k]->name || ta[k]->game_level != tb[k]->game_level || ta[k]->game_ticks != tb[k]->game_ticks)
+        if (ta[k]->name != tb[k]->name || ta[k]->game_level != tb[k]->game_level ||
+            ta[k]->game_length != tb[k]->game_length || ta[k]->game_ticks != tb[k]->game_ticks)
             return false;
     return true;
 }
@@ -116,6 +117,33 @@ int main(int argc, char** argv) {
     }
     r = load_text(path, "[camera type]\nname = X\ninclude_game_cameras = maybe\n", warn);
     check("unknown word: only a warning", !warn.empty() && r.find("X")->game_level == GAME_NEVER);
+
+    // "Game camera shot length".
+    for (int length = 0; length < GAME_LENGTHS; ++length) {
+        const char* words[GAME_LENGTHS] = {"short", "medium", "long", "very long"};
+        r = load_text(path, std::string("[camera type]\nname = X\ngame_camera_length = ") + words[length] + "\n", warn);
+        SlotConfig again;
+        check(words[length], warn.empty() && r.find("X")->game_length == length && r.save(path) && again.load(path, warn) &&
+                                 warn.empty() && again.find("X")->game_length == length);
+    }
+    r = load_text(path, "[built-in type]\nname = Roadside and game cameras\ninclude_game_cameras = mostly\n"
+                        "[camera type]\nname = X\ninclude_game_cameras = often\n", warn);
+    check("no length in the file = Short", warn.empty() && r.find(MIXED)->game_length == GAME_SHORT &&
+                                               r.find("X")->game_length == GAME_SHORT);
+    r = load_text(path, "[built-in type]\nname = Roadside and game cameras\ngame_camera_length = endless\n"
+                        "[camera type]\nname = X\ngame_camera_length =\n", warn);
+    check("unknown length = Short, with a warning", !warn.empty() && r.find(MIXED)->game_length == GAME_SHORT &&
+                                                        r.find("X")->game_length == GAME_SHORT);
+    c = SlotConfig::defaults();
+    c.find("Roadside Lower Mix")->game_length = GAME_VERY_LONG;   // nothing else changed, and at Never
+    r = SlotConfig();
+    check("built-in type with only the length changed", c.save(path) && r.load(path, warn = "") && warn.empty() &&
+                                                            same_game_cams(c, r) &&
+                                                            r.find("Roadside Lower Mix")->game_length == GAME_VERY_LONG);
+    r = load_text(path, "[camera type]\nname = Old\ngame_cameras = 1\ngame_camera = 3, Roof\ngame_camera_length = long\n", warn);
+    check("a length beside an older file's keys keeps those", warn.empty() && r.find("Old")->game_length == GAME_LONG &&
+              r.find("Old")->game_level == GAME_SOMETIMES && r.find("Old")->game_ticks == ticks({"Roof"}));
+
     bool shaky = true;
     for (const CameraType& t : SlotConfig().builtin) shaky = shaky && t.mix.handheld == 1;
     check("handheld shots at Rarely in every built-in type", shaky);

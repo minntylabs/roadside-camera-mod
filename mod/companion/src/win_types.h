@@ -1,9 +1,9 @@
 // "Customize Cameras" tab of the settings window: the list of camera types
 // with New / Copy / Delete, and the editor: name, and how often each shot
 // type appears - the built-in ones, the player's custom shot types
-// (win_shots.h) and the game's own cameras (how often, and a checkbox for
-// each). On built-in camera types only the game's cameras can be changed, and the
-// custom shot types are not shown.
+// (win_shots.h) and the game's own cameras (how often, how long their shots
+// are, and a checkbox for each). On built-in camera types only the game's
+// cameras can be changed, and the custom shot types are not shown.
 #pragma once
 #include "win_ui.h"
 #include <vector>
@@ -29,6 +29,7 @@ private:
     int build_shot_rows(int y);      // one row per custom shot type; y (units) below them
     void build_game_rows(int y);     // the game's cameras, from y (units) down
     void apply_game_level();
+    void apply_game_length();
     void apply_game_ticks();
     void enable_game_rows();
     void fill_list(const std::string& select);
@@ -50,6 +51,7 @@ private:
     std::vector<HWND> shot_combos_;     // ...the shot rows' drop-down lists...
     std::vector<std::string> shot_names_;   // ...and which shot type each is
     HWND game_level_ = nullptr;         // "Include game cameras"
+    HWND length_label_ = nullptr, game_length_ = nullptr;   // "Game camera shot length"
     HWND game_label_ = nullptr;         // "Game cameras to include:"
     std::vector<HWND> game_ticks_;      // its checkboxes, one per slot
     bool for_builtin_ = false;          // what the lower rows were made for

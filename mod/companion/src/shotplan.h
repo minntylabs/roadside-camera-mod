@@ -9,7 +9,7 @@
 //   Custom   - one of the player's own shot types (shottype.h): placed so
 //              the car passes the camera at the chosen point of the shot
 //              time, from the car's real progress along the race line.
-//   Game     - one of the game's own cameras for a few seconds.
+//   Game     - one of the game's own cameras (for a time in Style::game_secs).
 // First GameBalance (gamebalance.h) decides between a game camera and the
 // rest, by their share of the viewing time so far. Game cameras are all equally likely, but not the same one
 // twice running. The rest are weighted by the settings and avoid repeating
@@ -120,6 +120,7 @@ private:
     double max_secs(double scale) const { return s_.shot_max * scale; }
     bool only_game_cams() const;   // nothing else is ever used by this camera type
     bool want_game();              // should the next shot be a game camera?
+    double game_secs() const;      // how long this camera type's game camera shots last on average (s)
     double other_secs() const;     // about how long this camera type's other shots last (s)
     double progress_at(double t) const;   // car's progress at race time t (line end after it)
     Shot::Length pick_length();

@@ -60,13 +60,17 @@ std::string number(double v) {
 }
 // How a type's game cameras are written: named like the window's controls.
 const char* LEVEL_KEY = "include_game_cameras";
+const char* LENGTH_KEY = "game_camera_length";
 const char* TICKS_KEY = "game_cameras_to_include";
 const char* LEVEL_NAMES[GAME_LEVELS] = {"never", "rarely", "sometimes", "often", "mostly"};
+const char* LENGTH_NAMES[GAME_LENGTHS] = {"short", "medium", "long", "very long"};
 const char* NO_TICKS = "none";
 
-bool read_level(const std::string& v, int& level) {
-    for (int k = 0; k < GAME_LEVELS; ++k)
-        if (v == LEVEL_NAMES[k]) return level = k, true;
+// Which of `names` `v` is; false, and `value` stays, if none.
+template <int N>
+bool read_word(const std::string& v, const char* (&names)[N], int& value) {
+    for (int k = 0; k < N; ++k)
+        if (v == names[k]) return value = k, true;
     return false;
 }
 
@@ -90,6 +94,10 @@ std::string write_level(const CameraType& t) {
     return std::string(LEVEL_KEY) + " = " + LEVEL_NAMES[t.game_level] + "\r\n";
 }
 
+std::string write_length(const CameraType& t) {
+    return std::string(LENGTH_KEY) + " = " + LENGTH_NAMES[t.game_length] + "\r\n";
+}
+
 std::string write_ticks(const CameraType& t) {
     std::string names;
     for (int s = 0; s < SLOT_COUNT; ++s)
@@ -104,7 +112,8 @@ class GameKeys {
 public:
     // False if `k` is another key or `v` is no use.
     bool read(CameraType& t, const std::string& k, const std::string& v) {
-        if (k == LEVEL_KEY) return new_ = true, read_level(v, t.game_level);
+        if (k == LEVEL_KEY) return new_ = true, read_word(v, LEVEL_NAMES, t.game_level);
+        if (k == LENGTH_KEY) return read_word(v, LENGTH_NAMES, t.game_length);
         if (k == TICKS_KEY) return new_ = true, read_ticks(v, t.game_ticks);
         if (k == "game_cameras") return old_ = true, on_ = std::atof(v.c_str()) != 0, true;
         if (k != "game_camera") return false;
@@ -369,14 +378,17 @@ bool SlotConfig::save(const std::string& path) const {
     for (int s = 0; s < SLOT_COUNT; ++s)
         out += std::to_string(s + 1) + " = " + (slot[s].empty() ? GAME : slot[s]) + "   # " + slot_game_name(s) + NL;
     // Before the other sections: versions without this one then only warn.
-    out += "\r\n# BUILT-IN CAMERA TYPES: your changes to which of the game's own cameras they\r\n"
-           "# mix in, one [built-in type] section each (none = as they come).\r\n"
+    out += "\r\n# BUILT-IN CAMERA TYPES: your changes to how they mix in the game's own\r\n"
+           "# cameras, one [built-in type] section each (none = as they come).\r\n"
            "# include_game_cameras: never, rarely (10% of the viewing time), sometimes\r\n"
-           "# (25%), often (50%) or mostly (75%). game_cameras_to_include: the game's names for them (see\r\n"
-           "# SLOTS) with commas between, or none.\r\n";
+           "# (25%), often (50%) or mostly (75%). game_camera_length: how long each of their\r\n"
+           "# shots lasts, short (3-5 s), medium (5-8 s), long (8-12 s) or very long (12-20 s).\r\n"
+           "# game_cameras_to_include: the game's names for them (see SLOTS) with commas\r\n"
+           "# between, or none.\r\n";
     for (const CameraType& shipped : builtin_types()) {
         const CameraType& t = *find(shipped.name);
         std::string changes = t.game_level != shipped.game_level ? write_level(t) : "";
+        if (t.game_length != shipped.game_length) changes += write_length(t);
         if (t.game_ticks != shipped.game_ticks) changes += write_ticks(t);
         if (!changes.empty()) out += std::string(NL) + "[built-in type]" + NL + "name = " + shipped.name + NL + changes;
     }
@@ -392,12 +404,13 @@ bool SlotConfig::save(const std::string& path) const {
            "# medium / long. distance, height: multiply the normal distance / height.\r\n"
            "# zoom_*: 0 = Change With Distance (the car stays the same size all\r\n"
            "# through the shot), 6 = Tight Zoom, 9 = Medium Zoom, 14 = Wide Shot.\r\n"
-           "# include_game_cameras, game_cameras_to_include: as for the built-in types.\r\n";
+           "# include_game_cameras, game_camera_length, game_cameras_to_include: as for the\r\n"
+           "# built-in types.\r\n";
     for (const CameraType& t : custom) {
         out += std::string(NL) + "[camera type]" + NL + "name = " + t.name + NL;
         for (const MixField& f : MIX_FIELDS) out += std::string(f.key) + " = " + number(t.mix.*(f.value)) + NL;
         for (const ShotWeight& w : t.shots) out += "custom_shot = " + number(w.often) + ", " + w.shot + NL;
-        out += write_level(t) + write_ticks(t);
+        out += write_level(t) + write_length(t) + write_ticks(t);
     }
     std::string tmp = path + ".tmp";
     {

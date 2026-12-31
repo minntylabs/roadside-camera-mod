@@ -52,6 +52,7 @@ void Director::update_style() {
         for (const ShotWeight& w : t->shots)
             if (const CustomShot* c = set_.cams.find_shot(w.shot)) active_.customs.push_back({*c, w.often});
     active_.game_share = t ? GAME_SHARE[t->game_level] : 0.0;
+    active_.game_secs = GAME_SECS[t ? t->game_length : GAME_SHORT];
     active_.game_cams.clear();
     if (active_.game_share <= 0) return;
     for (int s = 0; s < SLOT_COUNT; ++s) {

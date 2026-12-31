@@ -2,7 +2,7 @@
 #include <algorithm>
 
 namespace {
-enum Id { ID_LIST = 100, ID_NEW, ID_COPY, ID_DELETE, ID_NAME, ID_RENAME, ID_ROW = 200, ID_SHOT = 300, ID_GAME_LEVEL = 400, ID_GAME };
+enum Id { ID_LIST = 100, ID_NEW, ID_COPY, ID_DELETE, ID_NAME, ID_RENAME, ID_ROW = 200, ID_SHOT = 300, ID_GAME_LEVEL = 400, ID_GAME_LENGTH, ID_GAME };
 const int W = 760;   // page content width (units)
 const int ROW_H = 32, TICK_H = 26;
 const char* BUILTIN_MARK = "  (built in)";
@@ -11,10 +11,13 @@ const Choice OFTEN[] = {{"Never", 0}, {"Rarely", 1}, {"Sometimes", 2}, {"Often",
 // Share of the viewing time (GAME_SHARE), in GameLevel order.
 const Choice GAME_TIME[GAME_LEVELS] = {{"Never", GAME_NEVER}, {"Rarely (10%)", GAME_RARELY},
     {"Sometimes (25%)", GAME_SOMETIMES}, {"Often (50%)", GAME_OFTEN}, {"Mostly (75%)", GAME_MOSTLY}};
+// How long each game camera shot lasts (GAME_SECS), in GameLength order.
+const Choice GAME_SHOT[GAME_LENGTHS] = {{"Short (3-5 seconds)", GAME_SHORT}, {"Medium (5-8 seconds)", GAME_MEDIUM},
+    {"Long (8-12 seconds)", GAME_LONG}, {"Very long (12-20 seconds)", GAME_VERY_LONG}};
 // Layout (units): the type list on the left, the editor on the right with
 // columns for the shot rows (label, how often).
 const int LX = 24, LW = 276, RX = LX + LW + 20, RW = W - RX - 12;
-const int LABEL_W = 210, COMBO_W = 150;
+const int LABEL_W = 210, COMBO_W = 150, LENGTH_W = 210;
 
 // Lowest "Include game cameras" choice of a type.
 int lowest_level(const CameraType& t) { return t.needs_game_cams ? GAME_RARELY : GAME_NEVER; }
@@ -110,12 +113,18 @@ int TypesPage::build_shot_rows(int y) {
     return y;
 }
 
-// How much of the time the game's cameras show, and a checkbox for each of them.
+// How much of the time the game's cameras show, how long each shot is, and a checkbox for each of them.
 void TypesPage::build_game_rows(int y) {
     shot_rows_.push_back(add("STATIC", "Include game cameras", SS_LEFT, RX, y + 4, LABEL_W, 24, 0, host_.ui->bold));
     game_level_ = add("COMBOBOX", "", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, RX + LABEL_W, y, COMBO_W + 20, 200,
                       ID_GAME_LEVEL);
     shot_rows_.push_back(game_level_);
+    y += ROW_H + 4;
+    length_label_ = add("STATIC", "Game camera shot length", SS_LEFT, RX, y + 4, LABEL_W, 24);
+    shot_rows_.push_back(length_label_);
+    game_length_ = add("COMBOBOX", "", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, RX + LABEL_W, y, LENGTH_W, 200,
+                       ID_GAME_LENGTH);
+    shot_rows_.push_back(game_length_);
     y += ROW_H + 4;
     game_label_ = add("STATIC", "Game cameras to include:", SS_LEFT, RX, y, RW, 24);
     shot_rows_.push_back(game_label_);
@@ -164,6 +173,7 @@ void TypesPage::show_selected() {
     for (size_t i = 0; i < shot_combos_.size(); ++i) fill_choices(shot_combos_[i], OFTEN, 4, t.often(shot_names_[i]));
     const int low = lowest_level(t);
     fill_choices(game_level_, GAME_TIME + low, GAME_LEVELS - low, t.game_level);
+    fill_choices(game_length_, GAME_SHOT, GAME_LENGTHS, t.game_length);
     for (int s = 0; s < SLOT_COUNT; ++s)
         SendMessageA(game_ticks_[s], BM_SETCHECK, t.game_ticks[s] ? BST_CHECKED : BST_UNCHECKED, 0);
     filling_ = false;
@@ -276,6 +286,14 @@ void TypesPage::apply_game_level() {
     enable_game_rows();
 }
 
+void TypesPage::apply_game_length() {
+    CameraType* t = selected();
+    LRESULT i = SendMessageA(game_length_, CB_GETCURSEL, 0, 0);
+    if (!t || i < 0) return;
+    t->game_length = int(i);
+    host_.changed();
+}
+
 void TypesPage::apply_game_ticks() {
     CameraType* t = selected();
     if (!t) return;
@@ -287,18 +305,21 @@ void TypesPage::apply_game_ticks() {
     enable_game_rows();
 }
 
-// At Never the ticks can be seen but not changed. The last tick of a type
+// At Never the shot length and the ticks can be seen but not changed. The last tick of a type
 // that needs game cameras can't be taken away.
 void TypesPage::enable_game_rows() {
     const CameraType* t = selected();
     bool on = t && t->game_level != GAME_NEVER;
+    // Moves the keyboard focus off a control before it is greyed out, so the keyboard keeps working.
+    auto enable = [this](HWND control, bool can) {
+        if (!can && GetFocus() == control) SetFocus(game_level_);
+        EnableWindow(control, can);
+    };
+    EnableWindow(length_label_, on);
+    enable(game_length_, on);
     EnableWindow(game_label_, on);
     bool last = t && t->needs_game_cams && std::count(t->game_ticks.begin(), t->game_ticks.end(), true) == 1;
-    for (int s = 0; s < SLOT_COUNT; ++s) {
-        bool can = on && !(last && t->game_ticks[s]);
-        if (!can && GetFocus() == game_ticks_[s]) SetFocus(game_level_);   // keep the keyboard working
-        EnableWindow(game_ticks_[s], can);
-    }
+    for (int s = 0; s < SLOT_COUNT; ++s) enable(game_ticks_[s], on && !(last && t->game_ticks[s]));
 }
 
 void TypesPage::command(int id, int code) {
@@ -310,6 +331,7 @@ void TypesPage::command(int id, int code) {
     else if (id == ID_RENAME && code == BN_CLICKED) apply_name();
     else if (id >= ID_ROW && id < ID_ROW + int(fields_.size()) && code == CBN_SELCHANGE) apply_rows();
     else if (id == ID_GAME_LEVEL && code == CBN_SELCHANGE) apply_game_level();
+    else if (id == ID_GAME_LENGTH && code == CBN_SELCHANGE) apply_game_length();
     else if (id >= ID_GAME && id < ID_GAME + SLOT_COUNT && code == BN_CLICKED) apply_game_ticks();
     else if (id >= ID_SHOT && id < ID_SHOT + int(shot_combos_.size()) && code == CBN_SELCHANGE) apply_rows();
 }
